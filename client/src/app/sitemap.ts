@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { getPosts, getProjects } from "@/lib/api-client";
+import { getHomepageLists } from "@/lib/site-content";
 import { IS_PRODUCTION_SITE, SITE_URL } from "@/lib/site";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -7,26 +7,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (!IS_PRODUCTION_SITE) return [];
 
   const now = new Date();
-  const [projects, posts] = await Promise.all([getProjects(), getPosts()]);
+  // Read on the server at the API's real address (the published projects only), like the home page.
+  const { projects } = await getHomepageLists();
 
   return [
     { url: `${SITE_URL}/`, lastModified: now, changeFrequency: "monthly", priority: 1 },
     { url: `${SITE_URL}/projects`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
-    { url: `${SITE_URL}/blog`, lastModified: now, changeFrequency: "weekly", priority: 0.7 },
     ...projects.map(
       (project): MetadataRoute.Sitemap[number] => ({
         url: `${SITE_URL}/projects/${project.slug}`,
         lastModified: now,
         changeFrequency: "monthly",
         priority: 0.7,
-      }),
-    ),
-    ...posts.map(
-      (post): MetadataRoute.Sitemap[number] => ({
-        url: `${SITE_URL}/blog/${post.slug}`,
-        lastModified: post.publishedAt ? new Date(post.publishedAt) : now,
-        changeFrequency: "monthly",
-        priority: 0.6,
       }),
     ),
   ];

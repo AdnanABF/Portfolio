@@ -2,9 +2,10 @@
 
 import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, CircleAlert, ListFilter, Loader2, Lock, RefreshCw, UserPlus, Users } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { ArrowLeft, CircleAlert, ListFilter, Loader2, RefreshCw, UserPlus, Users } from "lucide-react";
 import { useAdmin } from "@/components/admin/AdminContext";
+import { NotAuthorized } from "@/components/site/NotAuthorized";
 import { ListToolbar } from "@/components/admin/ListToolbar";
 import { MemberDrawer } from "@/components/admin/members/MemberDrawer";
 import { MemberFormModal } from "@/components/admin/members/MemberFormModal";
@@ -259,10 +260,9 @@ function StatCard({ label, value, accent = false }: { label: string; value: numb
   );
 }
 
-/** Only the owner (SuperAdmin) manages members. Everyone else sees a short explanation, not an error. */
+/** Only the owner (SuperAdmin) manages members. Any other admin sees the "no access" page. */
 export function AdminMembersPage() {
   const { isSuperAdmin, isLoading } = useAdmin();
-  const router = useRouter();
 
   if (isLoading) {
     return (
@@ -274,20 +274,7 @@ export function AdminMembersPage() {
     );
   }
 
-  if (!isSuperAdmin) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background px-4 pt-28 pb-16">
-        <div className="w-full max-w-md rounded-2xl border-3 border-line bg-surface p-8 text-center shadow-[8px_8px_0px_var(--shadow-color)]">
-          <Lock className="mx-auto h-8 w-8 text-muted" aria-hidden="true" />
-          <h1 className="mt-4 text-xl font-extrabold text-foreground">Owner only</h1>
-          <p className="mt-2 font-mono text-xs text-muted">Only the site owner can manage members.</p>
-          <button type="button" onClick={() => router.push("/admin")} className="neo-button-secondary mt-6 cursor-pointer px-4 py-2 font-mono text-xs font-bold">
-            Back to Dashboard
-          </button>
-        </div>
-      </div>
-    );
-  }
+  if (!isSuperAdmin) return <NotAuthorized />;
 
   return (
     <Suspense

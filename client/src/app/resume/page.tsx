@@ -6,13 +6,15 @@ import { ArrowLeft, Download, Mail, MapPin, Printer } from "lucide-react";
 import { useSiteContent } from "@/components/site/SiteContentProvider";
 import { getExperience, getSkills } from "@/lib/api-client";
 import { Button } from "@/components/ui/Button";
+import { safeHref, siteFile } from "@/lib/links";
 import type { ExperienceItem, Skill } from "@/lib/types";
 
 export default function ResumePage() {
   const [experience, setExperience] = useState<ExperienceItem[]>([]);
   const [skills, setSkills] = useState<Skill[]>([]);
   const { profile, links, location } = useSiteContent();
-  const cvUrl = profile.cvUrl;
+  // Only a file on this site, the same check as the home page button.
+  const cvUrl = siteFile(profile.cvUrl);
 
   useEffect(() => {
     let isMounted = true;
@@ -79,10 +81,12 @@ export default function ResumePage() {
                 </span>
               ) : null}
               {links.map((link) => (
-                <a key={link.id} href={link.url} className="flex items-center gap-1 hover:underline font-bold text-foreground">
+                safeHref(link.url) ? (
+                <a key={link.id} href={safeHref(link.url)} className="flex items-center gap-1 hover:underline font-bold text-foreground">
                   {link.kind === "email" ? <Mail className="h-3.5 w-3.5 text-secondary" /> : null}
                   {link.url.replace(/^(mailto:|tel:|https?:\/\/)/i, "").replace(/\/$/, "")}
                 </a>
+                ) : null
               ))}
             </div>
           </div>

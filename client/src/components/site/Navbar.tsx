@@ -87,9 +87,11 @@ export function Navbar() {
           : "bg-transparent"
       }`}
     >
-      <div className="relative mx-auto flex h-20 max-w-7xl items-center justify-between px-6">
+      {/* The max-[400px] classes only apply to phones narrower than 400px, where the name and role would otherwise wrap.
+          Below 360px there is not room for both: the role is hidden and the name may take two lines. */}
+      <div className="relative mx-auto flex h-20 max-w-7xl items-center justify-between px-6 max-[400px]:px-4">
         {/* Left: Brand Logo & Name */}
-        <Link href="/" className="group z-20 flex items-center gap-3">
+        <Link href="/" className="group z-20 flex items-center gap-3 max-[400px]:gap-2">
           <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-line bg-surface p-1 shadow-[2.5px_2.5px_0px_var(--shadow-color)] transition-all duration-150 group-hover:-translate-x-0.5 group-hover:-translate-y-0.5 group-hover:shadow-[4px_4px_0px_var(--shadow-color)]">
             <Image
               src="/abf_logo.png"
@@ -101,10 +103,10 @@ export function Navbar() {
             />
           </div>
           <div className="flex flex-col">
-            <span className="text-lg font-bold tracking-tight text-foreground transition-colors group-hover:text-primary md:text-xl">
+            <span className="text-lg font-bold tracking-tight text-foreground transition-colors group-hover:text-primary md:text-xl max-[400px]:text-base max-[360px]:leading-tight min-[360px]:max-[400px]:whitespace-nowrap">
               {profile.name}
             </span>
-            <span className="font-mono text-xs tracking-wider text-muted transition-colors group-hover:text-foreground">
+            <span className="font-mono text-xs tracking-wider text-muted transition-colors group-hover:text-foreground max-[400px]:text-[10.5px] max-[400px]:tracking-normal max-[400px]:whitespace-nowrap max-[360px]:hidden">
               {profile.role}
             </span>
           </div>
@@ -154,7 +156,7 @@ export function Navbar() {
         </div>
 
         {/* Right: Hire Me + Theme + Mobile Toggle */}
-        <div className="z-20 flex items-center gap-3">
+        <div className="z-20 flex items-center gap-3 max-[400px]:gap-2">
           <LinkButton href="/#contact" className="px-5 py-2 max-lg:hidden">
             {profile.hireMeLabel}
           </LinkButton>
@@ -164,7 +166,7 @@ export function Navbar() {
           <button
             ref={toggleRef}
             type="button"
-            className="rounded-lg p-2 text-muted transition-colors outline-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary lg:hidden"
+            className="rounded-lg p-2 max-[400px]:p-1 text-muted transition-colors outline-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary lg:hidden"
             onClick={() => setIsOpen((open) => !open)}
             aria-label={isOpen ? "Close navigation menu" : "Open navigation menu"}
             aria-expanded={isOpen}

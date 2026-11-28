@@ -20,7 +20,7 @@ public class ProjectUpsertValidator : AbstractValidator<ProjectUpsertDto>
             .MaximumLength(300).WithMessage("Tagline must not exceed 300 characters.");
 
         const string urlMessage = "Use a link that starts with https://, mailto:, tel: or /.";
-        RuleFor(x => x.HeroImageUrl).MaximumLength(500).Must(HomepageContentValidator.IsSafeUrl).WithMessage(urlMessage);
+        RuleFor(x => x.HeroImageUrl).MaximumLength(500).Must(HomepageContentValidator.IsSiteFile).WithMessage(HomepageContentValidator.SiteFileMessage);
         RuleFor(x => x.LiveUrl).MaximumLength(500).Must(HomepageContentValidator.IsSafeUrl).WithMessage(urlMessage);
         RuleFor(x => x.GithubUrl).MaximumLength(500).Must(HomepageContentValidator.IsSafeUrl).WithMessage(urlMessage);
     }

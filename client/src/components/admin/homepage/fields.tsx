@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, Loader2, Trash2, Upload } from "lucide-react";
 import { Dropdown, type DropdownOption } from "@/components/ui/Dropdown";
 import { FormField, inputClass } from "@/components/ui/FormField";
 import { uploadMedia } from "@/lib/api-client";
+import { shrinkImage } from "@/lib/image-compress";
 
 /** Server validation messages by field path, lower-cased (for example "links[0].url"), so lookups ignore case. */
 export type FieldErrors = Record<string, string[]>;
@@ -187,11 +188,12 @@ export function moveItem<T>(list: T[], from: number, to: number): T[] {
 }
 
 /**
- * An address field with an Upload button next to it: the file goes to the media library and its address is filled in.
- * `accept` limits what the file picker offers (for example images, or PDF documents).
+ * A file picked from the owner's computer: it goes to the media library and its address is filled in. There is no way
+ * to type an address, because pictures and the CV must be files on this site. `accept` limits what the picker offers
+ * (for example images, or PDF documents).
  */
 export function UploadField({
-  label, hint, error, value, onChange, accept, category, accessPolicy = "Public", preview,
+  label, hint, error, value, onChange, accept, category, accessPolicy = "Public", preview, maxImageWidth,
 }: BaseProps & {
   value: string;
   onChange: (value: string) => void;
@@ -200,6 +202,8 @@ export function UploadField({
   accessPolicy?: string;
   /** Shows a small picture of the current image above the field. */
   preview?: boolean;
+  /** For images: scale down to this width and convert to WebP before uploading (see lib/image-compress.ts). */
+  maxImageWidth?: number;
 }) {
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -211,7 +215,8 @@ export function UploadField({
     setBusy(true);
     setUploadError(null);
     try {
-      const media = await uploadMedia(file, category, undefined, undefined, accessPolicy);
+      const upload = maxImageWidth ? await shrinkImage(file, maxImageWidth) : file;
+      const media = await uploadMedia(upload, category, undefined, undefined, accessPolicy);
       onChange(media.url);
     } catch (e) {
       setUploadError(e instanceof Error ? e.message : "The upload failed.");
@@ -221,10 +226,11 @@ export function UploadField({
     }
   };
 
+  // Files are only ever uploaded here, never linked from another site, so the address is shown but not typed.
   return (
     <FormField label={label} htmlFor={id} hint={hint} error={error ?? uploadError ?? undefined}>
       {preview && value ? (
-        // A plain img: the address can be any uploaded or external file, not only one Next.js has been told about.
+        // A plain img: an uploaded file is checked by the API per request, which the image optimiser cannot do.
         // eslint-disable-next-line @next/next/no-img-element
         <img src={value} alt="" className="mb-2 h-20 w-20 rounded-xl border-2 border-line object-cover" />
       ) : null}
@@ -233,10 +239,10 @@ export function UploadField({
           id={id}
           type="text"
           value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder="https://… or /path"
+          readOnly
+          placeholder="No file yet"
           aria-invalid={error ? true : undefined}
-          className={inputClass}
+          className={`${inputClass} cursor-default text-muted`}
         />
         <button
           type="button"
@@ -245,8 +251,20 @@ export function UploadField({
           className="neo-button-secondary inline-flex shrink-0 items-center gap-1.5 px-3 text-xs font-bold disabled:opacity-60"
         >
           {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
-          Upload
+          {value ? "Replace" : "Upload"}
         </button>
+        {value ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onChange("")}
+            aria-label={`Remove ${label.toLowerCase()}`}
+            title="Remove"
+            className="neo-button-secondary inline-flex shrink-0 items-center px-3 text-xs font-bold disabled:opacity-60"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        ) : null}
         <input ref={inputRef} type="file" accept={accept} hidden onChange={(e) => pick(e.target.files?.[0])} />
       </div>
     </FormField>

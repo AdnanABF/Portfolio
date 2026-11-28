@@ -67,7 +67,7 @@ export function AdminDashboardPage() {
         <div className="border-b-2 border-line pb-6">
           <div className="flex items-center gap-2 font-mono text-xs font-bold text-primary">
             <ShieldCheck className="h-4 w-4" />
-            <span>SUPER ADMIN CMS & OBSERVABILITY</span>
+            <span>{isSuperAdmin ? "SUPER ADMIN" : "ADMIN"} CMS & OBSERVABILITY</span>
           </div>
           <h1 className="mt-1 text-3xl font-extrabold text-foreground">
             Welcome back, {user?.fullName || "Adnan"}

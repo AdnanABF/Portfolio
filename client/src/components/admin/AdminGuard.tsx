@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { useAdmin } from "@/components/admin/AdminContext";
+import { NotAuthorized } from "@/components/site/NotAuthorized";
 
 /**
  * Keeps every /admin page hidden from anyone who is not a signed-in admin. The proxy already redirects
@@ -20,13 +21,14 @@ export function AdminGuard({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
 
-  const mustLeave = !isLoading && !isAdmin;
+  // Not signed in: go and sign in. Signed in but not an admin: signing in cannot help, so they see "no access".
+  const mustSignIn = !isLoading && !account;
 
   useEffect(() => {
-    if (!mustLeave) return;
-    // Signed in but not an admin: the sign-in page cannot help, so go to their own account page.
-    router.replace(account ? "/account" : `/login?from=${encodeURIComponent(pathname)}`);
-  }, [mustLeave, account, pathname, router]);
+    if (mustSignIn) router.replace(`/login?from=${encodeURIComponent(pathname)}`);
+  }, [mustSignIn, pathname, router]);
+
+  if (!isLoading && account && !isAdmin) return <NotAuthorized />;
 
   if (isLoading || !isAdmin) {
     return (

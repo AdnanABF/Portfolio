@@ -6,9 +6,11 @@ import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/Badge";
 import { LinkButton } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { ProjectCover, hasOwnImage } from "@/components/sections/ProjectCover";
-import { getProject } from "@/lib/api-client";
-import { SITE_URL } from "@/lib/site";
+import { ProjectCover, ownImageOf } from "@/components/sections/ProjectCover";
+import { ProjectDetails } from "@/components/sections/ProjectDetails";
+import { safeHref } from "@/lib/links";
+import { splitBadge } from "@/lib/project-details";
+import { getPublishedProject } from "@/lib/projects";
 
 export async function generateMetadata({
   params,
@@ -16,8 +18,8 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const project = await getProject(slug);
-  if (!project) return { title: "Project not found" };
+  const project = await getPublishedProject(slug);
+  if (!project) return { title: "Page not found | Adnan Bin Farook" };
   return {
     title: `${project.title} | Adnan Bin Farook`,
     description: project.description,
@@ -26,7 +28,7 @@ export async function generateMetadata({
       title: `${project.title} | Adnan Bin Farook`,
       description: project.description,
       url: `/projects/${project.slug}`,
-      images: [{ url: hasOwnImage(project) ? project.imageUrl : "/og-image.png" }],
+      images: [{ url: ownImageOf(project) ?? "/og-image.png" }],
     },
   };
 }
@@ -37,8 +39,12 @@ async function ProjectDetailContent({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const project = await getProject(slug);
+  const project = await getPublishedProject(slug);
   if (!project) notFound();
+  const githubUrl = safeHref(project.githubUrl);
+  const liveUrl = safeHref(project.liveUrl);
+  // The badge line is shown above the title, so only the rest of the text goes in the body.
+  const { body } = splitBadge(project.details);
 
   return (
     <article className="mx-auto max-w-4xl px-6 pt-28 pb-16 md:px-12">
@@ -53,7 +59,7 @@ async function ProjectDetailContent({
         <ProjectCover project={project} priority className="aspect-[1200/630]" />
       </div>
 
-      <div className="mb-3 flex items-center gap-2 font-mono text-sm text-primary">
+      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 font-mono text-sm text-primary">
         <FolderGit2 size={16} />
         Case study
         {project.isPrivate && (
@@ -61,6 +67,9 @@ async function ProjectDetailContent({
             <Lock size={12} /> Private repo
           </span>
         )}
+        {project.badge ? (
+          <span className="rounded-full border-2 border-line bg-accent-mint px-3 py-0.5 text-[11px] font-bold text-neutral-950">{project.badge}</span>
+        ) : null}
       </div>
 
       <h1 className="mb-4 text-3xl font-black tracking-tight text-foreground md:text-5xl">
@@ -70,6 +79,12 @@ async function ProjectDetailContent({
       <p className="mb-6 max-w-2xl text-lg leading-relaxed text-muted">
         {project.description}
       </p>
+
+      {body ? (
+        <div className="mb-8">
+          <ProjectDetails markdown={body} />
+        </div>
+      ) : null}
 
       <Card className="mb-8 p-6">
         <h2 className="mb-4 font-mono text-sm text-muted">Tech stack</h2>
@@ -81,23 +96,23 @@ async function ProjectDetailContent({
       </Card>
 
       <div className="flex flex-col gap-3 sm:flex-row">
-        {project.githubUrl && !project.isPrivate && (
+        {githubUrl && !project.isPrivate && (
           <LinkButton
-            href={project.githubUrl}
+            href={githubUrl}
             target="_blank"
             rel="noopener noreferrer"
           >
             <FolderGit2 size={18} /> View Code
           </LinkButton>
         )}
-        {project.githubUrl && project.isPrivate && (
+        {githubUrl && project.isPrivate && (
           <LinkButton href={`/?request=${project.slug}#contact`}>
             <Lock size={18} /> Request Access
           </LinkButton>
         )}
-        {project.liveUrl && (
+        {liveUrl && (
           <LinkButton
-            href={project.liveUrl}
+            href={liveUrl}
             variant="secondary"
             target="_blank"
             rel="noopener noreferrer"
@@ -107,9 +122,6 @@ async function ProjectDetailContent({
         )}
       </div>
 
-      <p className="mt-8 font-mono text-xs text-muted">
-        {SITE_URL}/projects/{project.slug}
-      </p>
     </article>
   );
 }

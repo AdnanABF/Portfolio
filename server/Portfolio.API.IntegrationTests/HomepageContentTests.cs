@@ -405,4 +405,18 @@ public class HomepageContentUrlRuleTests
     {
         Assert.Equal(expected, HomepageContentValidator.IsSafeUrl(url));
     }
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("/api/media/7f1d2c4e-0000-0000-0000-000000000001", true)]
+    [InlineData("/og-image.png", true)]
+    [InlineData("https://example.com/photo.png", false)]
+    [InlineData("//evil.example/photo.png", false)]
+    [InlineData("javascript:alert(1)", false)]
+    [InlineData("mailto:me@example.com", false)]
+    public void Pictures_And_The_Cv_Must_Be_Files_On_This_Site(string url, bool expected)
+    {
+        Assert.Equal(expected, HomepageContentValidator.IsSiteFile(url));
+    }
 }
+

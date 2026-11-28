@@ -4,3 +4,5 @@ obj/
 .vs/
 .vscode/
 *.user
+# Locally uploaded files must never be copied into the image; the server keeps its own on a volume
+uploads/

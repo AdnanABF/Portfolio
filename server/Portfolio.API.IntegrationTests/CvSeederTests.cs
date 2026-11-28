@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Portfolio.API.Core.Data;
@@ -9,8 +8,8 @@ using Portfolio.API.Features.Homepage;
 namespace Portfolio.API.IntegrationTests;
 
 /// <summary>
-/// The home page content the API fills in from the owner's CV: what a new database gets, that a newer CV version
-/// replaces older content on the next start, and that edits survive restarts while the version is unchanged.
+/// The home page content the API fills in from the owner's CV: what a new database gets, and that it happens only
+/// once, so later starts never replace what the owner edited in the admin hub.
 /// Needs the test database (TEST_CONNECTION_STRING).
 /// </summary>
 public class CvSeederTests : IClassFixture<CustomWebApplicationFactory>
@@ -22,12 +21,17 @@ public class CvSeederTests : IClassFixture<CustomWebApplicationFactory>
         _factory = factory;
     }
 
-    private async Task RunSeederAsync(AppDbContext db, bool force = false)
+    /// <summary>Puts the test database back to "never seeded": no CV content and no marker.</summary>
+    private static async Task EmptyContentAsync(AppDbContext db)
     {
-        var config = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["Content:ReplaceWithCvSeed"] = force ? "true" : "false" })
-            .Build();
-        await CvSeeder.ApplyAsync(db, config, NullLogger.Instance);
+        db.Projects.RemoveRange(await db.Projects.ToListAsync());
+        db.Experiences.RemoveRange(await db.Experiences.ToListAsync());
+        db.Skills.RemoveRange(await db.Skills.ToListAsync());
+        db.Educations.RemoveRange(await db.Educations.ToListAsync());
+        db.Certifications.RemoveRange(await db.Certifications.ToListAsync());
+        db.SiteContents.RemoveRange(await db.SiteContents.ToListAsync());
+        db.SiteSettings.RemoveRange(await db.SiteSettings.Where(s => s.Key == CvSeeder.SeededKey).ToListAsync());
+        await db.SaveChangesAsync();
     }
 
     [Fact]
@@ -35,8 +39,9 @@ public class CvSeederTests : IClassFixture<CustomWebApplicationFactory>
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        // Forced, so rows left behind by other test classes do not matter.
-        await RunSeederAsync(db, force: true);
+        // Rows left behind by other test classes would stop the lists from being filled.
+        await EmptyContentAsync(db);
+        await CvSeeder.ApplyAsync(db, NullLogger.Instance);
 
         var skills = await db.Skills.AsNoTracking().OrderBy(s => s.SortOrder).ToListAsync();
         var categories = skills.Select(s => s.Category).Distinct().ToList();
@@ -72,84 +77,47 @@ public class CvSeederTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Equal(["IBM", "TestDome", "Virtual Cyber Labs"], certifications.Select(c => c.Issuer));
         Assert.Equal("January 2026", certifications[0].IssuedOn);
 
-        Assert.Equal(CvSeedData.Version, (await db.SiteSettings.AsNoTracking().SingleAsync(s => s.Key == CvSeeder.VersionKey)).Value);
+        Assert.True(await db.SiteSettings.AnyAsync(s => s.Key == CvSeeder.SeededKey));
     }
 
     [Fact]
-    public async Task A_Newer_CV_Version_Replaces_Old_Content_But_Keeps_The_Uploaded_Files_And_Linked_Projects()
+    public async Task Once_Seeded_Later_Starts_Never_Replace_Or_Remove_Anything()
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        await RunSeederAsync(db);
+        await CvSeeder.ApplyAsync(db, NullLogger.Instance);
 
-        // An owner who had old content, an uploaded photo and CV, and a project that someone asked for access to.
-        db.Skills.Add(new Skill { Category = "Modern", Name = "Old skill" });
-        db.Experiences.Add(new Experience { Role = "Old role", Company = "Old Co" });
-        db.Projects.Add(new Project { Slug = "old-project", Title = "Old project" });
-        db.Educations.Add(new Education { Institution = "Old school", Qualification = "Old course" });
-        db.Certifications.Add(new Certification { Title = "Old certificate" });
-        var kept = await db.Projects.SingleAsync(p => p.Slug == "gramahub");
-        kept.Title = "Stale title";
-        var published = await db.SiteContents.SingleAsync(c => c.Key == SiteContentKeys.Published);
-        var content = SiteContentService.Parse(published.Json);
-        content.Profile.PhotoUrl = "/media/uploaded-photo.webp";
-        content.Profile.CvUrl = "/media/uploaded-cv.pdf";
-        content.Profile.Name = "Old name";
-        published.Json = SiteContentService.Serialize(content);
-        (await db.SiteSettings.SingleAsync(s => s.Key == CvSeeder.VersionKey)).Value = "an-older-cv";
-        db.SiteSettings.RemoveRange(await db.SiteSettings.Where(s => s.Key == "bio").ToListAsync());
-        db.SiteSettings.Add(new SiteSetting { Key = "bio", Value = "Old bio with the wrong city" });
-        await db.SaveChangesAsync();
-        var keptId = kept.Id;
-
-        await RunSeederAsync(db);
-
-        Assert.DoesNotContain(await db.Skills.AsNoTracking().ToListAsync(), s => s.Name == "Old skill");
-        Assert.DoesNotContain(await db.Experiences.AsNoTracking().ToListAsync(), e => e.Company == "Old Co");
-        // A project the owner added is kept on a newer version (only a first seed or a forced replace removes others).
-        Assert.Contains(await db.Projects.AsNoTracking().ToListAsync(), p => p.Slug == "old-project");
-        Assert.DoesNotContain(await db.Educations.AsNoTracking().ToListAsync(), e => e.Institution == "Old school");
-        Assert.DoesNotContain(await db.Certifications.AsNoTracking().ToListAsync(), c => c.Title == "Old certificate");
-        // Settings other than the old editor's and the version marker are left alone.
-        Assert.Contains(await db.SiteSettings.AsNoTracking().ToListAsync(), s => s.Key == "bio");
-
-        var project = await db.Projects.AsNoTracking().SingleAsync(p => p.Slug == "gramahub");
-        Assert.Equal(keptId, project.Id);
-        Assert.Equal("GramaHub", project.Title);
-
-        var after = SiteContentService.Parse((await db.SiteContents.AsNoTracking().SingleAsync(c => c.Key == SiteContentKeys.Published)).Json);
-        Assert.Equal("Adnan Bin Farook", after.Profile.Name);
-        Assert.Equal("/media/uploaded-photo.webp", after.Profile.PhotoUrl);
-        Assert.Equal("/media/uploaded-cv.pdf", after.Profile.CvUrl);
-
-        // The draft starts out identical to the published content.
-        var draft = (await db.SiteContents.AsNoTracking().SingleAsync(c => c.Key == SiteContentKeys.Draft)).Json;
-        Assert.Equal(SiteContentService.Serialize(after), SiteContentService.Serialize(SiteContentService.Parse(draft)));
-        Assert.Equal(CvSeedData.Version, (await db.SiteSettings.AsNoTracking().SingleAsync(s => s.Key == CvSeeder.VersionKey)).Value);
-    }
-
-    [Fact]
-    public async Task Edits_Survive_A_Restart_While_The_CV_Version_Is_Unchanged()
-    {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        await RunSeederAsync(db);
-
-        var extra = new Skill { Category = "Spoken Languages", Name = $"Added-{Guid.NewGuid():N}", SortOrder = 999 };
-        db.Skills.Add(extra);
+        // The owner edits a CV project (including its image), adds a project and a skill, and removes all experience.
+        var project = await db.Projects.SingleAsync(p => p.Slug == "gramahub");
+        var originalTitle = project.Title;
+        var originalImage = project.HeroImageUrl;
+        project.Title = "Edited title";
+        project.HeroImageUrl = "/api/media/00000000-0000-0000-0000-000000000123";
+        var added = new Project { Slug = $"added-{Guid.NewGuid():N}", Title = "Added project" };
+        var skill = new Skill { Category = "Spoken Languages", Name = $"Added-{Guid.NewGuid():N}", SortOrder = 999 };
+        db.Projects.Add(added);
+        db.Skills.Add(skill);
+        db.Experiences.RemoveRange(await db.Experiences.ToListAsync());
         await db.SaveChangesAsync();
         try
         {
-            await RunSeederAsync(db);
-            Assert.Contains(await db.Skills.AsNoTracking().ToListAsync(), s => s.Id == extra.Id);
+            await CvSeeder.ApplyAsync(db, NullLogger.Instance);
 
-            // The switch forces a replacement on that start.
-            await RunSeederAsync(db, force: true);
-            Assert.DoesNotContain(await db.Skills.AsNoTracking().ToListAsync(), s => s.Id == extra.Id);
+            var after = await db.Projects.AsNoTracking().SingleAsync(p => p.Slug == "gramahub");
+            Assert.Equal("Edited title", after.Title);
+            Assert.Equal("/api/media/00000000-0000-0000-0000-000000000123", after.HeroImageUrl);
+            Assert.True(await db.Projects.AnyAsync(p => p.Id == added.Id));
+            Assert.True(await db.Skills.AnyAsync(s => s.Id == skill.Id));
+            // An emptied list stays empty: the CV is not put back.
+            Assert.False(await db.Experiences.AnyAsync());
         }
         finally
         {
-            db.Skills.RemoveRange(db.Skills.Where(s => s.Id == extra.Id));
+            project.Title = originalTitle;
+            project.HeroImageUrl = originalImage;
+            db.Projects.Remove(added);
+            db.Skills.Remove(skill);
+            db.Experiences.AddRange(CvSeedData.Experiences());
             await db.SaveChangesAsync();
         }
     }

@@ -23,8 +23,9 @@ export function HeroTab({ content, onChange, errors }: TabProps) {
           label="Photo"
           value={profile.photoUrl}
           onChange={(photoUrl) => setProfile({ photoUrl })}
-          accept="image/*"
+          accept="image/png,image/jpeg,image/webp,image/gif"
           category="photos"
+          maxImageWidth={600}
           preview
           error={errorOf(errors, "profile.photoUrl")}
         />

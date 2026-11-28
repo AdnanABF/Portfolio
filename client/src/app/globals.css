@@ -163,47 +163,47 @@ body {
   background: var(--primary);
 }
 
-/* MDX article body */
-.mdx-body {
+/* Markdown text, such as a project's details */
+.markdown-body {
   color: var(--foreground);
   line-height: 1.75;
 }
-.mdx-body > * + * {
+.markdown-body > * + * {
   margin-top: 1.25rem;
 }
-.mdx-body h2 {
+.markdown-body h2 {
   font-size: 1.5rem;
   font-weight: 700;
   letter-spacing: -0.01em;
   margin-top: 2.5rem;
 }
-.mdx-body h3 {
+.markdown-body h3 {
   font-size: 1.25rem;
   font-weight: 700;
   margin-top: 2rem;
 }
-.mdx-body p,
-.mdx-body li {
+.markdown-body p,
+.markdown-body li {
   color: var(--muted);
 }
-.mdx-body strong {
+.markdown-body strong {
   color: var(--foreground);
 }
-.mdx-body ul {
+.markdown-body ul {
   list-style: disc inside;
 }
-.mdx-body ol {
+.markdown-body ol {
   list-style: decimal inside;
 }
-.mdx-body li + li {
+.markdown-body li + li {
   margin-top: 0.5rem;
 }
-.mdx-body a {
+.markdown-body a {
   color: var(--primary);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.mdx-body code {
+.markdown-body code {
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 0.875em;
   background: var(--surface-2);
@@ -211,14 +211,14 @@ body {
   border-radius: 0.375rem;
   padding: 0.1rem 0.35rem;
 }
-.mdx-body pre {
+.markdown-body pre {
   background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: 0.75rem;
   padding: 1rem;
   overflow-x: auto;
 }
-.mdx-body pre code {
+.markdown-body pre code {
   background: none;
   border: none;
   padding: 0;
