@@ -17,13 +17,13 @@ import type {
   MemberItem,
   MemberPage,
   MemberQuery,
-  PostItem,
   ProjectItem,
   SessionItem,
   Skill,
   SystemLogPage,
   SystemLogQuery,
 } from "./types";
+import { splitBadge } from "./project-details";
 
 /**
  * The browser always calls the website's own address (for example /api/auth/login). next.config.ts forwards /api/* to
@@ -150,13 +150,6 @@ export interface ApiProject {
   isRepoPrivate?: boolean;
 }
 
-interface ApiPost {
-  slug: string;
-  title: string;
-  excerpt: string;
-  publishedAt?: string;
-}
-
 export interface ApiExperience {
   id: string;
   role: string;
@@ -185,7 +178,8 @@ export const mapProjects = (data: ApiProject[]): ProjectItem[] =>
     imageUrl: p.heroImageUrl || "",
     isPrivate: p.isRepoPrivate ?? false,
     isPublished: p.isPublished ?? true,
-    badge: p.contentMarkdown?.match(/^\*\*(.+?)\*\*/)?.[1],
+    badge: splitBadge(p.contentMarkdown).badge,
+    details: p.contentMarkdown ?? "",
   }));
 
 export const mapExperience = (data: ApiExperience[]): ExperienceItem[] =>
@@ -244,48 +238,6 @@ export async function getProjects(): Promise<ProjectItem[]> {
     });
     if (!res.ok) return [];
     return mapProjects(await res.json());
-  } catch {
-    return [];
-  }
-}
-
-export async function getProject(slug: string): Promise<ProjectItem | undefined> {
-  try {
-    const res = await safeFetch(resolveUrl(`/api/projects/${slug}`), {
-      next: { revalidate: 60 },
-    });
-    if (!res.ok) return undefined;
-    const p: ApiProject = await res.json();
-    return {
-      id: p.id,
-      slug: p.slug,
-      title: p.title,
-      description: p.description,
-      techStack: p.tags || [],
-      githubUrl: p.githubUrl,
-      liveUrl: p.liveUrl,
-      imageUrl: p.heroImageUrl || "",
-      isPrivate: p.isRepoPrivate ?? false,
-      isPublished: p.isPublished ?? true,
-    };
-  } catch {
-    return undefined;
-  }
-}
-
-export async function getPosts(): Promise<PostItem[]> {
-  try {
-    const res = await safeFetch(resolveUrl("/api/blog"), {
-      next: { revalidate: 60 },
-    });
-    if (!res.ok) return [];
-    const data: ApiPost[] = await res.json();
-    return data.map((p) => ({
-      slug: p.slug,
-      title: p.title,
-      excerpt: p.excerpt,
-      publishedAt: p.publishedAt ? p.publishedAt.split("T")[0] : "",
-    }));
   } catch {
     return [];
   }
@@ -508,14 +460,8 @@ export async function uploadMedia(
     body: formData,
   });
 
-  if (!res.ok) {
-    const errorBody = await res.json().catch(() => ({}));
-    const message =
-      errorBody.message ||
-      (errorBody.errors ? Object.values(errorBody.errors).flat().join(" ") : null) ||
-      "Failed to upload media.";
-    throw new Error(message);
-  }
+  // The API explains a refusal per field (for example "The CV must be a PDF file."); show that, not a generic error.
+  if (!res.ok) throw await readApiError(res, "The upload failed.");
 
   const data: UploadMediaResponse = await res.json();
   const publicUrl = data.url.startsWith("/api/media/")

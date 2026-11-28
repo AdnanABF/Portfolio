@@ -4,6 +4,7 @@ import { useTheme } from "next-themes";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useSiteContent } from "@/components/site/SiteContentProvider";
+import { siteFile } from "@/lib/links";
 import {
   Briefcase,
   Code2,
@@ -31,7 +32,8 @@ export function CommandPalette() {
   const [query, setQuery] = useState("");
   const router = useRouter();
   const { theme, setTheme } = useTheme();
-  const cvUrl = useSiteContent().profile.cvUrl;
+  // Only a file on this site, the same check as the home page button.
+  const cvUrl = siteFile(useSiteContent().profile.cvUrl);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

@@ -169,7 +169,7 @@ export function ProjectsTab({ onAuthError, onChanged, onMessage }: Props) {
             />
             <TextField label="Tagline" value={editing.values.tagline} maxLength={300} onChange={(tagline) => set({ tagline })} error={errorOf(fieldErrors, "tagline")} />
             <TextAreaField label="Description" rows={4} value={editing.values.description} onChange={(description) => set({ description })} error={errorOf(fieldErrors, "description")} />
-            <UploadField label="Image" hint="Optional. Leave empty and the project gets a designed cover with its name." value={editing.values.heroImageUrl} onChange={(heroImageUrl) => set({ heroImageUrl })} accept="image/*" category="projects" accessPolicy="Inherit" preview error={errorOf(fieldErrors, "heroImageUrl")} />
+            <UploadField label="Image" hint="Optional. Without one, the project gets a designed cover with its name. Visitors see it once the project is published." value={editing.values.heroImageUrl} onChange={(heroImageUrl) => set({ heroImageUrl })} accept="image/png,image/jpeg,image/webp,image/gif" category="projects" accessPolicy="Inherit" maxImageWidth={1600} preview error={errorOf(fieldErrors, "heroImageUrl")} />
             <ChipsField label="Tags" values={editing.values.tags} max={20} onChange={(tags) => set({ tags })} />
             <div className="grid gap-4 sm:grid-cols-2">
               <TextField label="Live site address" placeholder="https://…" value={editing.values.liveUrl} onChange={(liveUrl) => set({ liveUrl })} error={errorOf(fieldErrors, "liveUrl")} />

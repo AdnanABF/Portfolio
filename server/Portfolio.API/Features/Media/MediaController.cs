@@ -16,7 +16,7 @@ namespace Portfolio.API.Features.Media;
 public class MediaController : ControllerBase
 {
     private readonly IMediaService _mediaService;
-    private readonly IValidator<IFormFile> _fileValidator;
+    private readonly IValidator<MediaUploadRequest> _uploadValidator;
     private readonly ITelemetryService _telemetry;
     private readonly IActivityLogger _activityLogger;
     private readonly IMemoryCache _cache;
@@ -27,13 +27,13 @@ public class MediaController : ControllerBase
 
     public MediaController(
         IMediaService mediaService,
-        IValidator<IFormFile> fileValidator,
+        IValidator<MediaUploadRequest> uploadValidator,
         ITelemetryService telemetry,
         IActivityLogger activityLogger,
         IMemoryCache cache)
     {
         _mediaService = mediaService;
-        _fileValidator = fileValidator;
+        _uploadValidator = uploadValidator;
         _telemetry = telemetry;
         _activityLogger = activityLogger;
         _cache = cache;
@@ -68,6 +68,30 @@ public class MediaController : ControllerBase
         }
     }
 
+    /// <summary>
+    /// Headers that stop an uploaded file being treated as anything but what it is: browsers must not guess the type,
+    /// and an SVG (only older uploads can be one) is shown with scripts switched off.
+    /// </summary>
+    private void AddSafetyHeaders(MediaFileResult file)
+    {
+        Response.Headers.XContentTypeOptions = "nosniff";
+        if (file.ContentType == "image/svg+xml")
+        {
+            Response.Headers.ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+        }
+    }
+
+    /// <summary>
+    /// A file's content never changes, but whether visitors may see it can: a project image stops being public when the
+    /// project goes back to draft. Such files are kept by caches for five minutes only; always-public files for a year.
+    /// </summary>
+    private static string CacheControlFor(MediaFileResult file) => file switch
+    {
+        { IsPublic: false } => "private, no-cache, no-store",
+        { AccessCanChange: true } => "public, max-age=300",
+        _ => "public, max-age=31536000, immutable"
+    };
+
     [Authorize(Roles = "Admin,SuperAdmin")]
     [HttpPost("upload")]
     [RequestSizeLimit(20 * 1024 * 1024)] // 20 MB max
@@ -75,7 +99,7 @@ public class MediaController : ControllerBase
         [FromForm] MediaUploadRequest request,
         CancellationToken cancellationToken = default)
     {
-        var validation = await _fileValidator.ValidateAsync(request.File, cancellationToken);
+        var validation = await _uploadValidator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
         {
             return BadRequest(validation.ToDictionary());
@@ -90,7 +114,7 @@ public class MediaController : ControllerBase
 
         var result = await _mediaService.UploadAsync(
             request.File,
-            request.Category ?? "general",
+            MediaCategories.Normalize(request.Category)!,
             request.EntityId,
             request.EntityType,
             request.AccessPolicy ?? "Inherit",
@@ -110,14 +134,8 @@ public class MediaController : ControllerBase
             return NotFound(new { message = "Media asset not found or access denied." });
         }
 
-        if (fileResult.IsPublic)
-        {
-            Response.Headers.CacheControl = "public, max-age=31536000, immutable";
-        }
-        else
-        {
-            Response.Headers.CacheControl = "private, no-cache, no-store";
-        }
+        Response.Headers.CacheControl = CacheControlFor(fileResult);
+        AddSafetyHeaders(fileResult);
 
         await RecordCvDownloadAsync(fileResult, cancellationToken);
 
@@ -140,14 +158,8 @@ public class MediaController : ControllerBase
             return NotFound(new { message = "Media asset not found or access denied." });
         }
 
-        if (fileResult.IsPublic)
-        {
-            Response.Headers.CacheControl = "public, max-age=31536000, immutable";
-        }
-        else
-        {
-            Response.Headers.CacheControl = "private, no-cache, no-store";
-        }
+        Response.Headers.CacheControl = CacheControlFor(fileResult);
+        AddSafetyHeaders(fileResult);
 
         await RecordCvDownloadAsync(fileResult, cancellationToken);
 

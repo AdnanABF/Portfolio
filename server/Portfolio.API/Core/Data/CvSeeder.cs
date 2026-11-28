@@ -5,47 +5,27 @@ using Portfolio.API.Features.Homepage;
 namespace Portfolio.API.Core.Data;
 
 /// <summary>
-/// Fills the home page content (projects, experience, skills and the page text) from the owner's CV.
+/// Fills a new database with the home page content (projects, experience, education, certifications, skills and the
+/// page text) from the owner's CV. This happens once, on the first start of a new site; the database then remembers
+/// that it was done, and every later start leaves the content alone. From then on the admin hub owns all of it.
 ///
-/// Every start compares <see cref="CvSeedData.Version"/> with the version stored in the database. When they differ
-/// (a new database, or a deploy that brought a newer CV) the old home page content is thrown away and replaced with
-/// the CV data, all in one transaction. When they match, nothing is replaced, so edits made in the admin hub stay
-/// until the next CV version. <c>Content:ReplaceWithCvSeed=true</c> forces a replacement on that start.
-///
-/// Replaced: experience, education, certifications, skills, the CV projects, the home page text (draft and published) and the old editor's setting.
-/// Kept: blog posts, messages, members, and the photo and CV file the owner uploaded. Projects are matched by their
-/// page address, so a repo access request that points at a project stays linked to it.
+/// Each list is only filled when it is empty, so nothing the owner already has is ever replaced or removed.
 /// </summary>
 public static class CvSeeder
 {
-    public const string VersionKey = "content_seed_version";
+    /// <summary>
+    /// Marks a database that already got the CV data. The name is older than the run-once rule; it is kept so that
+    /// databases seeded before it count as done.
+    /// </summary>
+    public const string SeededKey = "content_seed_version";
 
-    public static async Task ApplyAsync(AppDbContext context, IConfiguration config, ILogger logger)
+    public static async Task ApplyAsync(AppDbContext context, ILogger logger)
     {
-        var stored = (await context.SiteSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Key == VersionKey))?.Value;
-        var forced = config.GetValue<bool>("Content:ReplaceWithCvSeed");
-        var replace = forced || stored != CvSeedData.Version;
-        // Projects the owner added are only removed on a first CV seed or when forced; a later version keeps them.
-        var removeOtherProjects = forced || stored == null;
+        if (await context.SiteSettings.AnyAsync(s => s.Key == SeededKey)) return;
 
         await using var transaction = context.Database.IsRelational() ? await context.Database.BeginTransactionAsync() : null;
 
-        var (photoUrl, cvUrl) = await ExistingMediaAsync(context);
-
-        if (replace)
-        {
-            context.Experiences.RemoveRange(await context.Experiences.ToListAsync());
-            context.Skills.RemoveRange(await context.Skills.ToListAsync());
-            context.Educations.RemoveRange(await context.Educations.ToListAsync());
-            context.Certifications.RemoveRange(await context.Certifications.ToListAsync());
-            context.SiteContents.RemoveRange(await context.SiteContents.ToListAsync());
-            // Only the old editor's settings and the version marker go; any other setting is kept.
-            context.SiteSettings.RemoveRange(await context.SiteSettings.Where(s => s.Key == "hero_photo_cv" || s.Key == VersionKey).ToListAsync());
-            await UpsertProjectsAsync(context, removeOtherProjects);
-            await context.SaveChangesAsync();
-        }
-
-        if (!await context.Projects.AnyAsync()) await UpsertProjectsAsync(context, false);
+        if (!await context.Projects.AnyAsync()) await context.Projects.AddRangeAsync(CvSeedData.Projects());
         if (!await context.Experiences.AnyAsync()) await context.Experiences.AddRangeAsync(CvSeedData.Experiences());
         if (!await context.Skills.AnyAsync()) await context.Skills.AddRangeAsync(CvSeedData.Skills());
         if (!await context.Educations.AnyAsync()) await context.Educations.AddRangeAsync(CvSeedData.Educations());
@@ -53,38 +33,24 @@ public static class CvSeeder
 
         if (!await context.SiteContents.AnyAsync())
         {
+            var (photoUrl, cvUrl) = await ExistingMediaAsync(context);
             var json = SiteContentService.Serialize(HomepageContentDefaults.Create(photoUrl, cvUrl));
             await context.SiteContents.AddRangeAsync(
                 new SiteContent { Key = SiteContentKeys.Published, Json = json },
                 new SiteContent { Key = SiteContentKeys.Draft, Json = json });
         }
 
-        if (!await context.SiteSettings.AnyAsync(s => s.Key == VersionKey))
-        {
-            await context.SiteSettings.AddAsync(new SiteSetting { Key = VersionKey, Value = CvSeedData.Version });
-        }
+        await context.SiteSettings.AddAsync(new SiteSetting { Key = SeededKey, Value = DateTime.UtcNow.ToString("O") });
 
         await context.SaveChangesAsync();
         if (transaction != null) await transaction.CommitAsync();
 
-        if (replace)
-        {
-            logger.LogWarning(
-                "Home page content was replaced with the CV data (version {Version}, was {Previous}).",
-                CvSeedData.Version, stored ?? "none");
-        }
+        logger.LogInformation("The home page content was filled in from the CV data. This only happens on a new database.");
     }
 
-    /// <summary>The photo and CV file the owner already uploaded, so a replacement does not lose them.</summary>
+    /// <summary>The photo and CV file from the earlier editor's setting, if a database still has one.</summary>
     private static async Task<(string? PhotoUrl, string? CvUrl)> ExistingMediaAsync(AppDbContext context)
     {
-        var published = await context.SiteContents.AsNoTracking().FirstOrDefaultAsync(c => c.Key == SiteContentKeys.Published);
-        if (published != null)
-        {
-            var profile = SiteContentService.Parse(published.Json).Profile;
-            return (Clean(profile.PhotoUrl), Clean(profile.CvUrl));
-        }
-
         // The earlier editor kept them in one setting.
         var legacy = await context.SiteSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Key == "hero_photo_cv");
         if (!string.IsNullOrWhiteSpace(legacy?.Value))
@@ -106,45 +72,4 @@ public static class CvSeeder
     }
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
-
-    /// <summary>Projects from the CV: existing ones with the same page address are updated, others removed only when asked, new ones added.</summary>
-    private static async Task UpsertProjectsAsync(AppDbContext context, bool removeOthers)
-    {
-        var wanted = CvSeedData.Projects();
-        var existing = await context.Projects.ToListAsync();
-
-        if (removeOthers)
-        {
-            foreach (var project in existing.Where(e => wanted.All(w => w.Slug != e.Slug)))
-            {
-                context.Projects.Remove(project);
-            }
-        }
-
-        foreach (var seed in wanted)
-        {
-            var current = existing.FirstOrDefault(e => e.Slug == seed.Slug);
-            if (current == null)
-            {
-                await context.Projects.AddAsync(seed);
-                continue;
-            }
-
-            current.Title = seed.Title;
-            current.Tagline = seed.Tagline;
-            current.Description = seed.Description;
-            current.HeroImageUrl = seed.HeroImageUrl;
-            current.Tags = seed.Tags;
-            current.Screenshots = seed.Screenshots;
-            current.LiveUrl = seed.LiveUrl;
-            current.GithubUrl = seed.GithubUrl;
-            current.IsFeatured = seed.IsFeatured;
-            current.IsPublished = seed.IsPublished;
-            current.IsRepoPrivate = seed.IsRepoPrivate;
-            current.SortOrder = seed.SortOrder;
-            current.KeyMetricsJson = seed.KeyMetricsJson;
-            current.ContentMarkdown = seed.ContentMarkdown;
-            current.UpdatedAt = DateTime.UtcNow;
-        }
-    }
 }

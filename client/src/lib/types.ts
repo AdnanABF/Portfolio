@@ -109,13 +109,8 @@ export interface ProjectItem {
   isPublished?: boolean;
   /** A short label such as "Ongoing, 2025", taken from the bold first line of the project's details text. */
   badge?: string;
-}
-
-export interface PostItem {
-  slug: string;
-  title: string;
-  excerpt: string;
-  publishedAt: string;
+  /** The project's details text (Markdown), shown on its own page. */
+  details?: string;
 }
 
 // ---- Admin inbox ----------------------------------------------------------

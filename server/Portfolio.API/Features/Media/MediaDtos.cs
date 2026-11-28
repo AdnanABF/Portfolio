@@ -33,4 +33,7 @@ public class MediaFileResult
     public string ContentType { get; set; } = string.Empty;
     public string FileName { get; set; } = string.Empty;
     public bool IsPublic { get; set; }
+
+    /// <summary>True when the file is public only because something published uses it, which can change later.</summary>
+    public bool AccessCanChange { get; set; }
 }

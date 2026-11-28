@@ -1,5 +1,4 @@
 import type { NextConfig } from "next";
-import createMDX from "@next/mdx";
 
 const apiBase = (process.env.INTERNAL_API_URL || "http://localhost:5065").replace(/\/$/, "");
 
@@ -9,7 +8,6 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   // Slim self-contained server for the Coolify Dockerfile.
   output: "standalone",
-  pageExtensions: ["ts", "tsx", "mdx"],
   turbopack: {
     rules: {
       "*.css": {
@@ -32,8 +30,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-const withMDX = createMDX({
-  extension: /\.mdx?$/,
-});
-
-export default withMDX(nextConfig);
+export default nextConfig;
