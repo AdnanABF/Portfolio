@@ -55,7 +55,16 @@ public class HomepageContentValidator : AbstractValidator<HomepageContent>
             || value.StartsWith("tel:", StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>
+    /// Pictures and the CV must be files on this site: something uploaded in the admin hub (/api/media/...) or one of the
+    /// site's own files (/og-image.png). A link to another site is refused, so the page never depends on, or leaks
+    /// visitors to, a server the owner does not control.
+    /// </summary>
+    public static bool IsSiteFile(string? value) => string.IsNullOrEmpty(value) || (value.StartsWith('/') && IsSafeUrl(value));
+
     private const string UrlMessage = "Use a link that starts with https://, mailto:, tel: or /.";
+
+    public const string SiteFileMessage = "Upload the file here instead of linking to another site.";
 
     private sealed class ProfileValidator : AbstractValidator<ProfileContent>
     {
@@ -67,9 +76,9 @@ public class HomepageContentValidator : AbstractValidator<HomepageContent>
             RuleFor(x => x.Headline).MaximumLength(80);
             RuleFor(x => x.HeadlineHighlight).MaximumLength(80);
             RuleFor(x => x.Subtitle).MaximumLength(600);
-            RuleFor(x => x.PhotoUrl).MaximumLength(500).Must(IsSafeUrl).WithMessage(UrlMessage);
+            RuleFor(x => x.PhotoUrl).MaximumLength(500).Must(IsSiteFile).WithMessage(SiteFileMessage);
             RuleFor(x => x.PhotoAlt).MaximumLength(150);
-            RuleFor(x => x.CvUrl).MaximumLength(500).Must(IsSafeUrl).WithMessage(UrlMessage);
+            RuleFor(x => x.CvUrl).MaximumLength(500).Must(IsSiteFile).WithMessage(SiteFileMessage);
             RuleFor(x => x.CvButtonLabel).MaximumLength(40);
             RuleFor(x => x.ProjectsButtonLabel).MaximumLength(40);
             RuleFor(x => x.HireMeLabel).NotEmpty().MaximumLength(30);

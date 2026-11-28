@@ -3,15 +3,11 @@ using Portfolio.API.Core.Entities;
 namespace Portfolio.API.Core.Data;
 
 /// <summary>
-/// Projects, experience and skills as written in the owner's CV (see <see cref="CvSeeder"/> for when they are applied).
-/// To publish a newer CV: update the data here (and the text in HomepageContentDefaults), then change
-/// <see cref="Version"/>. The next start of the API on any database replaces the home page content with it.
+/// Projects, experience and skills as written in the owner's CV. <see cref="CvSeeder"/> puts them into a new database
+/// once; after that they are edited in the admin hub, and changing this file has no effect on an existing site.
 /// </summary>
 public static class CvSeedData
 {
-    /// <summary>Change this whenever the data below changes, so every database picks the new CV up on its next start.</summary>
-    public const string Version = "cv-2026-11-18";
-
     public static List<Project> Projects() =>
     [
         new()

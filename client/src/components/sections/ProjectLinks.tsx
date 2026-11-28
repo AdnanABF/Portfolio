@@ -3,6 +3,7 @@
 import { ExternalLink, FolderGit2, Lock, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { safeHref } from "@/lib/links";
 import type { ProjectItem } from "@/lib/types";
 
 /**
@@ -16,6 +17,8 @@ export function ProjectLinks({ project, className = "" }: { project: ProjectItem
   const dialogRef = useRef<HTMLDivElement>(null);
 
   const close = useCallback(() => setRequestOpen(false), []);
+  const githubUrl = safeHref(project.githubUrl);
+  const liveUrl = safeHref(project.liveUrl);
 
   useEffect(() => {
     if (!requestOpen) return;
@@ -53,7 +56,7 @@ export function ProjectLinks({ project, className = "" }: { project: ProjectItem
   return (
     <>
       <div className={`flex flex-wrap items-center gap-x-5 gap-y-2 ${className}`}>
-        {project.githubUrl &&
+        {githubUrl &&
           (project.isPrivate ? (
             <button
               type="button"
@@ -66,7 +69,7 @@ export function ProjectLinks({ project, className = "" }: { project: ProjectItem
             </button>
           ) : (
             <a
-              href={project.githubUrl}
+              href={githubUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-2 text-sm text-muted transition-colors hover:text-foreground"
@@ -74,9 +77,9 @@ export function ProjectLinks({ project, className = "" }: { project: ProjectItem
               <FolderGit2 size={16} /> Code
             </a>
           ))}
-        {project.liveUrl && (
+        {liveUrl && (
           <a
-            href={project.liveUrl}
+            href={liveUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-2 text-sm text-muted transition-colors hover:text-primary"

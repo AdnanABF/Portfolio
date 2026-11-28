@@ -119,41 +119,8 @@ public static class DbInitializer
             }
 
             // 3. Home page content (projects, experience, skills, the page text) from the owner's CV.
-            // It is replaced whenever CvSeedData.Version changes, so a deploy brings the data up to date.
-            await CvSeeder.ApplyAsync(context, config, logger);
-
-            // 6. Blog Posts
-            if (!await context.BlogPosts.AnyAsync())
-            {
-                var posts = new List<BlogPost>
-                {
-                    new()
-                    {
-                        Slug = "building-this-site",
-                        Title = "How this site is built",
-                        Excerpt = "Next.js App Router on a light-first theme, MDX for writing, and Docker on Coolify instead of Vercel — the full stack behind this portfolio.",
-                        ContentMarkdown = "### Architecture\n\nA deep dive into the engineering decisions behind this portfolio: Next.js App Router, ASP.NET Core Web API on Linux ARM64, and PostgreSQL in Coolify.",
-                        CoverImageUrl = "/og-image.png",
-                        Tags = new List<string> { "Next.js", ".NET", "PostgreSQL", "Coolify" },
-                        IsPublished = true,
-                        PublishedAt = DateTime.SpecifyKind(DateTime.Parse("2026-10-11"), DateTimeKind.Utc)
-                    },
-                    new()
-                    {
-                        Slug = "hello-world",
-                        Title = "Hello, blog",
-                        Excerpt = "Why this portfolio has a blog, and what I plan to write about: .NET modernization, React, and shipping on a self-hosted stack.",
-                        ContentMarkdown = "### Welcome\n\nSharing insights on enterprise .NET architecture, full-stack React, and high-performance cloud deployments.",
-                        CoverImageUrl = "/og-image.png",
-                        Tags = new List<string> { "Career", "Architecture" },
-                        IsPublished = true,
-                        PublishedAt = DateTime.SpecifyKind(DateTime.Parse("2026-10-11"), DateTimeKind.Utc)
-                    }
-                };
-
-                await context.BlogPosts.AddRangeAsync(posts);
-                logger.LogInformation("Seeded {Count} initial blog posts", posts.Count);
-            }
+            // Only on a new database: once it has been done, later starts never touch the content again.
+            await CvSeeder.ApplyAsync(context, logger);
 
             await context.SaveChangesAsync();
         }

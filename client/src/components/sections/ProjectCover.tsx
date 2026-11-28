@@ -1,11 +1,14 @@
 import Image from "next/image";
+import { isUploadedFile, siteFile } from "@/lib/links";
 import type { ProjectItem } from "@/lib/types";
 
 /** The site's shared social image is only a stand-in, so it does not count as a project's own picture. */
-const PLACEHOLDER_IMAGES = new Set(["", "/og-image.png"]);
+const PLACEHOLDER_IMAGES = new Set(["/og-image.png"]);
 
-export function hasOwnImage(project: Pick<ProjectItem, "imageUrl">): boolean {
-  return !PLACEHOLDER_IMAGES.has(project.imageUrl);
+/** The project's own picture: a file on this site, and not the shared stand-in. Anything else gets the designed cover. */
+export function ownImageOf(project: Pick<ProjectItem, "imageUrl">): string | undefined {
+  const url = siteFile(project.imageUrl);
+  return url && !PLACEHOLDER_IMAGES.has(url) ? url : undefined;
 }
 
 const COVER_COLORS = ["bg-accent-mint", "bg-accent-yellow", "bg-accent-sky", "bg-accent-violet", "bg-accent-coral"] as const;
@@ -33,11 +36,15 @@ export function ProjectCover({
   priority?: boolean;
   className?: string;
 }) {
-  if (hasOwnImage(project)) {
+  const imageUrl = ownImageOf(project);
+  if (imageUrl) {
     return (
       <div className={`relative w-full overflow-hidden ${className}`}>
         <Image
-          src={project.imageUrl}
+          src={imageUrl}
+          // An uploaded image is fetched straight from the API, which decides per request who may see it (a draft's
+          // image only for admins). The image optimiser would fetch it without the visitor's sign-in and keep its copy.
+          unoptimized={isUploadedFile(imageUrl)}
           alt={project.title}
           width={1200}
           height={750}

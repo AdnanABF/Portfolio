@@ -1,0 +1,30 @@
+/**
+ * Checks for addresses that come from stored content (links, project addresses, images) before they reach the page.
+ * The API already refuses unsafe addresses when they are saved; this is the second line, so an old or hand-edited
+ * value can never turn into a `javascript:` link or load a picture from another site.
+ */
+
+/** Same rule as the API's HomepageContentValidator.IsSafeUrl: this site's paths, https, mailto and tel. */
+export function safeHref(url: string | null | undefined): string | undefined {
+  const value = url?.trim();
+  if (!value) return undefined;
+  if (/[\u0000-\u001f\u007f\\ ]/.test(value)) return undefined;
+  if (value.startsWith("/")) return value.startsWith("//") ? undefined : value;
+  return /^(https:\/\/|mailto:|tel:)/i.test(value) ? value : undefined;
+}
+
+/** Same rule as the API's IsSiteFile: a picture or the CV must be a file on this site, never a link elsewhere. */
+export function siteFile(url: string | null | undefined): string | undefined {
+  const value = safeHref(url);
+  return value?.startsWith("/") ? value : undefined;
+}
+
+/** A file uploaded in the admin hub, served by the API. Its access is checked per request, so it is never optimised. */
+export function isUploadedFile(url: string): boolean {
+  return url.startsWith("/api/media/") || url.startsWith("/media/");
+}
+
+/** Opens in a new tab: an address on another site (mail and phone links open the visitor's own app instead). */
+export function opensNewTab(url: string): boolean {
+  return /^https:\/\//i.test(url);
+}

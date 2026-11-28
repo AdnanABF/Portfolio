@@ -21,3 +21,6 @@ appsettings.*.local.json
 
 # Agent session notes (local only)
 .agents/rules/current-status.md
+
+# Files uploaded through the API while running it or its tests locally (the real ones live on the server's volume)
+uploads/

@@ -29,6 +29,13 @@ Browser ──► website /api/...  ──(Next.js forwards, INTERNAL_API_URL)�
 Website server ───────────────(page data, admin check)────────────────► API
 ```
 
+## Pages a visitor may not open
+
+- Not signed in: `/admin` and `/account` send them to `/login`, and back to the page after signing in.
+- Signed in without the needed role (a member opening `/admin`, or an admin who is not the owner opening `/admin/members`): the "no access" page (403), at the same address.
+- An address the site does not have, or a project that does not exist or is a draft: the "not found" page (404).
+- A page that fails to load, for example because the API is down: the error page, with "Try again".
+
 ## Configuration
 
 Settings are environment variables. Each deployable folder has an example file with every setting and an explanation:

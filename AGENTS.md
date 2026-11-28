@@ -11,11 +11,10 @@ Shared agent rules live in `.agents/rules/` (Antigravity loads them directly, op
 
 ```text
 client/                         Next.js 16 App Router, React 19, Tailwind CSS v4, TypeScript (strict)
-  src/app/                      routes (public site, /admin, account pages, blog, projects)
+  src/app/                      routes (public site, /admin, account pages, projects, 404/403/error pages)
   src/components/<area>/        UI by area: site, sections, bento, admin, account, ui, effects
   src/lib/                      API client, server actions, shared types
   src/proxy.ts                  guards /admin (Next.js 16 name for middleware)
-  content/blog/*.mdx            blog posts
 server/Portfolio.API/           ASP.NET Core (.NET 10) Web API
   Features/<Domain>/            vertical slices (Auth, Projects, Skills, Homepage, Media, Users, ...)
   Core/Data/                    AppDbContext, seeders, Migrations/
