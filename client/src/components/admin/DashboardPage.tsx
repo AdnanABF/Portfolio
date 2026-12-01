@@ -87,6 +87,13 @@ export function AdminDashboardPage() {
             <div className="mt-2 text-3xl font-extrabold text-foreground">
               {analytics?.totalPageViews ?? "—"}
             </div>
+            {/* Page views by people; bots and the owner's own views are left out. */}
+            <Link
+              href="/admin/visits"
+              className="mt-1 block font-mono text-[11px] font-bold text-muted hover:text-primary hover:underline"
+            >
+              See all visits
+            </Link>
           </div>
 
           <div className="rounded-2xl border-3 border-line bg-surface p-5 shadow-[4px_4px_0px_var(--shadow-color)]">
@@ -212,9 +219,10 @@ export function AdminDashboardPage() {
                 <Activity className="h-4 w-4" />
                 <span>OBSERVABILITY</span>
               </div>
-              <h3 className="mt-2 text-xl font-bold text-foreground">Activity & System Logs</h3>
+              <h3 className="mt-2 text-xl font-bold text-foreground">Activity, Visits & System Logs</h3>
               <p className="mt-2 text-xs text-muted leading-relaxed">
-                Inspect audit trail records of recent changes and monitor real-time Serilog exception logs stored in PostgreSQL.
+                Inspect audit trail records of recent changes, see who visits the site, and monitor real-time Serilog
+                exception logs stored in PostgreSQL.
               </p>
             </div>
             <div className="mt-6 flex gap-2">
@@ -223,6 +231,12 @@ export function AdminDashboardPage() {
                 className="flex-1 flex items-center justify-center gap-1 rounded-xl border-2 border-line bg-surface-2 py-2 font-mono text-xs font-bold text-foreground hover:bg-cream"
               >
                 <span>Activity</span>
+              </Link>
+              <Link
+                href="/admin/visits"
+                className="flex-1 flex items-center justify-center gap-1 rounded-xl border-2 border-line bg-surface-2 py-2 font-mono text-xs font-bold text-foreground hover:bg-cream"
+              >
+                <span>Visits</span>
               </Link>
               <Link
                 href="/admin/system-logs"

@@ -51,7 +51,9 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Admin:Email"] = AdminEmail,
-                ["Admin:Password"] = AdminPassword
+                ["Admin:Password"] = AdminPassword,
+                // Tests never download the 60 MB location database; they use a stand-in lookup where they need one.
+                ["GeoIp:AutoUpdate"] = "false"
             });
         });
 

@@ -224,6 +224,62 @@ export interface SystemLogQuery extends LogQuery {
   level?: string;
 }
 
+// ---- Site visits (admin) ---------------------------------------------------------------------------
+
+/** "likely-human" or "bot": whether the page view came from a person's browser or a program. */
+export type VisitLabel = "likely-human" | "bot";
+
+export interface VisitItem {
+  id: string;
+  path: string;
+  referrer: string;
+  label: VisitLabel;
+  /** Two-letter code and English name; both empty when the location is unknown. */
+  countryCode: string;
+  countryName: string;
+  region: string;
+  city: string;
+  ipAddress: string;
+  /** Desktop, Mobile, Tablet, Bot or Unknown. */
+  deviceType: string;
+  deviceModel: string;
+  browser: string;
+  browserVersion: string;
+  os: string;
+  userAgent: string;
+  timestamp: string;
+}
+
+export interface NameCount {
+  name: string;
+  count: number;
+}
+
+/** Totals for the date range and search. The top lists count people only. */
+export interface VisitSummary {
+  views: number;
+  humanViews: number;
+  botViews: number;
+  uniqueVisitors: number;
+  topPages: NameCount[];
+  topCountries: NameCount[];
+  topReferrers: NameCount[];
+  devices: NameCount[];
+  browsers: NameCount[];
+}
+
+export interface VisitPage {
+  items: VisitItem[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  summary: VisitSummary;
+}
+
+export interface VisitQuery extends LogQuery {
+  label?: string;
+}
+
 // ---- Members (admin users panel) -----------------------------------------------------------------
 
 export type MemberRole = "SuperAdmin" | "Admin" | "Member";

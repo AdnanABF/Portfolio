@@ -28,12 +28,22 @@ public class MediaController : ControllerBase
     /// <summary>
     /// Counts a visitor's CV download and keeps the CV out of search results. The CV is public on purpose, but a search
     /// engine listing it would put the owner's details in front of anyone searching their name.
+    /// Browsers must ask again each time they open it (they may keep it, but must check it is current), so every
+    /// download reaches the API and is counted.
     /// </summary>
-    private async Task HandleCvAsync(MediaFileResult file, CancellationToken cancellationToken)
+    /// <returns>False when the visitor is over the download limit.</returns>
+    private async Task<bool> HandleCvAsync(MediaFileResult file, CancellationToken cancellationToken)
     {
-        if (file.Category != MediaService.CvCategory) return;
+        if (file.Category != MediaService.CvCategory) return true;
         Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
-        await _cvDownloads.RecordAsync(file.Id, file.FileName, HttpContext, cancellationToken);
+        Response.Headers.CacheControl = "no-cache";
+        return await _cvDownloads.RecordAsync(file.Id, file.FileName, HttpContext, cancellationToken);
+    }
+
+    private ObjectResult TooManyCvDownloads()
+    {
+        Response.Headers.RetryAfter = "600";
+        return StatusCode(StatusCodes.Status429TooManyRequests, new { message = "Too many downloads. Try again in a few minutes." });
     }
 
     /// <summary>
@@ -105,7 +115,7 @@ public class MediaController : ControllerBase
         Response.Headers.CacheControl = CacheControlFor(fileResult);
         AddSafetyHeaders(fileResult);
 
-        await HandleCvAsync(fileResult, cancellationToken);
+        if (!await HandleCvAsync(fileResult, cancellationToken)) return TooManyCvDownloads();
 
         // A CV opens in the browser, but is saved under its proper name ("Adnan CV <date>").
         if (fileResult.Category == MediaService.CvCategory)
@@ -129,7 +139,7 @@ public class MediaController : ControllerBase
         Response.Headers.CacheControl = CacheControlFor(fileResult);
         AddSafetyHeaders(fileResult);
 
-        await HandleCvAsync(fileResult, cancellationToken);
+        if (!await HandleCvAsync(fileResult, cancellationToken)) return TooManyCvDownloads();
 
         return PhysicalFile(fileResult.PhysicalPath, fileResult.ContentType, fileDownloadName: fileResult.FileName, enableRangeProcessing: true);
     }

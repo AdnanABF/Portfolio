@@ -23,8 +23,15 @@ public class CvDownload
     [MaxLength(255)]
     public string Referrer { get; set; } = string.Empty;
 
+    /// <summary>Two-letter country code from the IP address; empty when unknown ("GLOBAL" in rows from before the lookup).</summary>
     [MaxLength(10)]
     public string CountryCode { get; set; } = string.Empty;
+
+    [MaxLength(100)]
+    public string Region { get; set; } = string.Empty;
+
+    [MaxLength(100)]
+    public string City { get; set; } = string.Empty;
 
     [MaxLength(50)]
     public string IpAddress { get; set; } = string.Empty;
@@ -39,6 +46,25 @@ public class CvDownload
     /// <summary>Which CV button was clicked ("home", "command-palette"); empty when the file was opened directly.</summary>
     [MaxLength(30)]
     public string Source { get; set; } = string.Empty;
+
+    [MaxLength(50)]
+    public string Browser { get; set; } = string.Empty;
+
+    [MaxLength(20)]
+    public string BrowserVersion { get; set; } = string.Empty;
+
+    [MaxLength(50)]
+    public string Os { get; set; } = string.Empty;
+
+    /// <summary>One of <c>DeviceTypes</c> (Desktop, Mobile, Tablet, Bot, Unknown); empty in rows from before it was saved.</summary>
+    [MaxLength(20)]
+    public string DeviceType { get; set; } = string.Empty;
+
+    [MaxLength(100)]
+    public string DeviceModel { get; set; } = string.Empty;
+
+    /// <summary>Whether this download emailed the owner. The daily alert limit counts these.</summary>
+    public bool AlertSent { get; set; }
 
     public DateTime Timestamp { get; set; } = DateTime.UtcNow;
 }
