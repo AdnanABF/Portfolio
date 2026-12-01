@@ -334,6 +334,8 @@ builder.Services.AddScoped<IUserAdminService, UserAdminService>();
 builder.Services.AddScoped<IAdminService, AdminService>();
 builder.Services.AddScoped<IContactService, ContactService>();
 builder.Services.AddScoped<ITelemetryService, TelemetryService>();
+builder.Services.Configure<CvDownloadOptions>(builder.Configuration.GetSection(CvDownloadOptions.SectionName));
+builder.Services.AddScoped<ICvDownloadService, CvDownloadService>();
 builder.Services.AddScoped<IMediaService, MediaService>();
 builder.Services.AddScoped<IHealthService, HealthService>();
 

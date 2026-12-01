@@ -6,15 +6,14 @@ public class VisitorPingDto
     public string? Referrer { get; set; }
 }
 
-public class CvDownloadPingDto
-{
-    public string? Referrer { get; set; }
-}
-
 public class AnalyticsSummaryDto
 {
     public int TotalPageViews { get; set; }
+    /// <summary>CV downloads by people and unsure ones; bots are left out.</summary>
     public int TotalCvDownloads { get; set; }
+    public int CvDownloadsLikelyHuman { get; set; }
+    public int CvDownloadsUnsure { get; set; }
+    public int CvDownloadsBot { get; set; }
     public int TotalInquiries { get; set; }
     public int UnreadInquiries { get; set; }
     public int ActiveSessionsCount { get; set; }

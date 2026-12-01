@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Activity, Cpu, Database, Server, X } from "lucide-react";
 import { getHealth } from "@/lib/api-client";
+import { CommandPaletteHint } from "@/components/CommandPaletteHint";
 
 interface HealthData {
   status: string;
@@ -29,33 +30,36 @@ export function LiveHealthWidget() {
 
   return (
     <>
-      {/* Floating Pill Trigger (Bottom Right) */}
-      <button
-        onClick={() => setIsOpen(true)}
-        className="fixed bottom-4 right-4 z-40 flex items-center gap-2 rounded-full border-2 border-line bg-surface/90 px-3.5 py-1.5 font-mono text-xs font-bold text-foreground shadow-[3px_3px_0px_var(--shadow-color)] backdrop-blur-md transition-all hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_var(--shadow-color)] cursor-pointer"
-        title="View live system architecture & API latency"
-      >
-        <span className="relative flex h-2 w-2">
-          {health && (
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent-mint opacity-75"></span>
-          )}
-          <span
-            className={`relative inline-flex h-2 w-2 rounded-full ${
-              health ? "bg-accent-mint" : "bg-muted"
-            }`}
-          ></span>
-        </span>
-        <span>
-          .NET API:{" "}
-          <strong
-            className={`font-bold ${
-              health ? "text-secondary" : "text-muted"
-            }`}
-          >
-            {health ? `${health.dbLatencyMs}ms` : "Offline"}
-          </strong>
-        </span>
-      </button>
+      {/* Floating pills (bottom right): the quick menu hint above the API health pill */}
+      <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2">
+        <CommandPaletteHint />
+        <button
+          onClick={() => setIsOpen(true)}
+          className="flex items-center gap-2 rounded-full border-2 border-line bg-surface/90 px-3.5 py-1.5 font-mono text-xs font-bold text-foreground shadow-[3px_3px_0px_var(--shadow-color)] backdrop-blur-md transition-all hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_var(--shadow-color)] cursor-pointer"
+          title="View live system architecture & API latency"
+        >
+          <span className="relative flex h-2 w-2">
+            {health && (
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent-mint opacity-75"></span>
+            )}
+            <span
+              className={`relative inline-flex h-2 w-2 rounded-full ${
+                health ? "bg-accent-mint" : "bg-muted"
+              }`}
+            ></span>
+          </span>
+          <span>
+            .NET API:{" "}
+            <strong
+              className={`font-bold ${
+                health ? "text-secondary" : "text-muted"
+              }`}
+            >
+              {health ? `${health.dbLatencyMs}ms` : "Offline"}
+            </strong>
+          </span>
+        </button>
+      </div>
 
       {/* Slide-out Architecture & Telemetry Drawer */}
       {isOpen && (

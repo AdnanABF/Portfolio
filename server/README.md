@@ -18,7 +18,7 @@ Backend Web API powering the portfolio's content (edited from the admin home pag
   - `Projects`: Portfolio case studies, live links, and metrics; `POST /api/projects/{slug}/access-requests` for private repositories
   - `Skills`: Skills grouped by category (no percentages)
   - `Users`: The members panel and account management
-  - `Telemetry`: Proxy-aware page visits, CV downloads, and analytics
+  - `Telemetry`: Proxy-aware page visits, labelled CV downloads (with owner alerts), and analytics
 - **Database**: PostgreSQL with Entity Framework Core migrations
 - **Caching**: ASP.NET Core Output Caching with tag-based invalidation
 - **Security & Resilience**:
@@ -33,6 +33,7 @@ Shared sending lives in `Infrastructure/Email` (`IEmailSender`, `ResendEmailSend
 - **Contact form** (`POST /api/contact`): the message is saved, then the API emails the owner (Reply-To is the visitor) and sends the visitor a short fixed acknowledgement.
 - **Repo access request** (`POST /api/projects/{slug}/access-requests`): only for published projects marked private (`IsRepoPrivate`). Saved in the same inbox table with `Type = repo_request` and the project, then the same two emails with repo-request wording.
 - A failed email is logged and never fails the request; the message is already saved and visible in the admin inbox.
+- **CV downloaded** (`Features/Telemetry/CvDownloadEmailTemplates.cs`): a CV download that looks like a person (see the activity log below) emails `OwnerEmail` from `NotifyFromAddress` with the time, country, which button was used, the referrer, the browser and the IP. It is sent after the file has gone out, so the download never waits for it. At most `CvDownloads:AlertDailyLimit` a day (UTC, default 10, counted from the database); `0` turns these emails off.
 - Settings are in the `Resend` section (see `.env.example`). Outside Development the API refuses to start without `Resend:ApiKey`, `FromAddress`, `NotifyFromAddress` and `OwnerEmail` (`FromName`, `SendAutoReply` and `SubjectPrefix` are optional). In Development with no key, emails are written to the log instead of being sent.
 
 ## Admin inbox API
@@ -49,8 +50,15 @@ Messages and repo requests are managed through admin-only endpoints on `/api/con
 
 Admin changes, sign-ins and a few visitor actions are written to the activity log (`/api/admin/activity`). Each entry has the actor, the action, what it was about, the IP and the device (from the `User-Agent`).
 
-- Visitors who are not signed in appear as the actor `visitor` (or their email for a contact message): failed sign-ins (`LOGIN_FAILED`, at most one per address and account every 5 minutes; the password is never recorded, and for an account that does not exist the typed text is kept only if it looks like an email) and CV downloads (`CV_DOWNLOAD`).
-- A CV download is logged and counted by the API when the CV file is served. The owner's own preview, crawlers and link previews, the later parts of a ranged request and repeats from the same IP within 10 minutes are not counted.
+- Visitors who are not signed in appear as the actor `visitor` (or their email for a contact message): failed sign-ins (`LOGIN_FAILED`, at most one per address and account every 5 minutes; the password is never recorded, and for an account that does not exist the typed text is kept only if it looks like an email) and CV downloads (`CV_DOWNLOAD`; `CV_DOWNLOAD_BOT` with the actor `bot`).
+- A CV download is logged by the API when the CV file is served (`/api/media/{id}` or `/download` for a file in the `cv` category), with a label in the entry's `detailsJson` (`label`, `source`, `country`) and in the `CvDownloads` table:
+  - `bot`: the `User-Agent` is missing or names a crawler, link preview (WhatsApp, Slack, Telegram, ...), headless browser or HTTP tool or library (`curl`, `wget`, Python, Go, axios, ...). Logged as `CV_DOWNLOAD_BOT`, left out of the dashboard total, no email.
+  - `likely-human`: an ordinary browser that came from a click on a CV button on the site. The buttons add `?via=home` or `?via=command-palette` to the link when clicked; other values are ignored. Sends the owner an email.
+  - `unsure`: an ordinary browser opening the file directly (a shared or bookmarked link), or a script posing as one. Downloads recorded before labels existed are `unsure`.
+  - The labels are an estimate: they rely on what the request says about itself, and a script that copies a browser and the marker passes as a person.
+  - Not logged at all: the owner's own preview (an admin signed in), the later parts of a ranged request, and repeats from the same IP within 10 minutes.
+- The CV file is served with `X-Robots-Tag: noindex, nofollow`, so search engines do not list it.
+- `GET /api/telemetry/summary` returns `totalCvDownloads` (likely human plus unsure) and `cvDownloadsLikelyHuman`, `cvDownloadsUnsure` and `cvDownloadsBot`.
 - Uploading and deleting media (`MEDIA_UPLOAD`, `MEDIA_DELETE`) and revoking sessions (`SESSION_REVOKE`, `USER_SESSIONS_REVOKE_ALL`, which name the member, the device and how many sessions) are logged. A member's history (`GET /api/admin/users/{id}/activity`) lists what they did and what was done to their account.
 - The website's server forwards the visitor's IP chain and `User-Agent` for the contact form, so the log shows the visitor's device rather than the server's.
 
