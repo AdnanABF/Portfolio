@@ -128,13 +128,15 @@ public class CvDownloadIntegrationTests : IClassFixture<MembersFactory>
         await using var host = await StartAsync();
         var (url, id) = await host.UploadCvAsync();
         var since = DateTime.UtcNow.AddSeconds(-1);
+        // The table has no file id and other tests add similar rows, so this download is found by its own User-Agent.
+        var userAgent = $"{Chrome} Test/{Guid.NewGuid():N}";
 
-        var response = await DownloadAsync(host.Visitor(), $"{url}?via=home", Chrome);
+        var response = await DownloadAsync(host.Visitor(), $"{url}?via=home", userAgent);
 
         Assert.Contains("noindex", string.Join(",", response.Headers.GetValues("X-Robots-Tag")));
-        var download = Assert.Single(await DownloadsSinceAsync(host, since), d => d.Source == "home");
+        var download = Assert.Single(await DownloadsSinceAsync(host, since), d => d.UserAgent == userAgent);
         Assert.Equal(CvDownloadLabels.LikelyHuman, download.Label);
-        Assert.Equal(Chrome, download.UserAgent);
+        Assert.Equal("home", download.Source);
 
         var log = Assert.Single(await LogsForAsync(host, id));
         Assert.Equal("CV_DOWNLOAD", log.Action);
