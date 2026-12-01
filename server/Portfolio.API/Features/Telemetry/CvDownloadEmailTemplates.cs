@@ -2,12 +2,13 @@ using System.Net;
 using System.Text;
 using Portfolio.API.Core.Entities;
 using Portfolio.API.Features.Contact;
+using Portfolio.API.Infrastructure.Visitors;
 
 namespace Portfolio.API.Features.Telemetry;
 
 /// <summary>
-/// The owner's "someone downloaded your CV" email. The User-Agent and referrer come from the visitor's request, so they
-/// are HTML-encoded and kept to one line.
+/// The owner's "someone downloaded your CV" email. Everything about the visitor comes from their request, so it is
+/// HTML-encoded, and the free-text parts (User-Agent, referrer) are kept to one line.
 /// </summary>
 public static class CvDownloadEmailTemplates
 {
@@ -20,14 +21,21 @@ public static class CvDownloadEmailTemplates
             _ => "Opened directly"
         };
 
+        var place = ClientDetails.Place(download.City, download.Region, CountryNames.For(download.CountryCode));
+        var device = string.Join(" · ", new[] { download.DeviceType, download.DeviceModel }.Where(s => !string.IsNullOrEmpty(s)));
+        var browser = string.Join(' ', new[] { download.Browser, download.BrowserVersion }.Where(s => !string.IsNullOrEmpty(s)));
+
         var rows = new (string Label, string Value)[]
         {
             ("Time (UTC)", download.Timestamp.ToString("yyyy-MM-dd HH:mm")),
-            ("Country", download.CountryCode),
+            ("Location", string.IsNullOrEmpty(place) ? "Unknown" : place),
+            ("IP address", download.IpAddress),
             ("From", source),
             ("Referrer", ContactEmailTemplates.SingleLine(download.Referrer, 200)),
-            ("Browser", ContactEmailTemplates.SingleLine(download.UserAgent, 300)),
-            ("IP address", download.IpAddress),
+            ("Device", string.IsNullOrEmpty(device) ? "Unknown" : device),
+            ("Browser", string.IsNullOrEmpty(browser) ? "Unknown" : browser),
+            ("System", string.IsNullOrEmpty(download.Os) ? "Unknown" : download.Os),
+            ("User-Agent", ContactEmailTemplates.SingleLine(download.UserAgent, 300)),
             ("File", ContactEmailTemplates.SingleLine(fileName, 200))
         };
 

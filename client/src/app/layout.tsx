@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { Providers } from "@/components/providers";
@@ -9,6 +10,7 @@ import { getHomepageLists, getSiteContent } from "@/lib/site-content";
 import { IS_PRODUCTION_SITE, SITE_URL } from "@/lib/site";
 import { CommandPalette } from "@/components/CommandPalette";
 import { LiveHealthWidget } from "@/components/LiveHealthWidget";
+import { VisitTracker } from "@/components/site/VisitTracker";
 import "./globals.css";
 
 const inter = Inter({
@@ -90,6 +92,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           <Footer />
           <CommandPalette />
           <LiveHealthWidget />
+          {/* The page's address is only known while it runs; the tracker shows nothing, so it needs no fallback. */}
+          <Suspense fallback={null}>
+            <VisitTracker />
+          </Suspense>
           </SiteContentProvider>
         </Providers>
       </body>
