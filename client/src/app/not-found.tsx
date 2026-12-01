@@ -10,7 +10,7 @@ export default function NotFound() {
   return (
     <StatusPage code="404" title="This page does not exist" message="The address may be mistyped, or the page was moved or removed.">
       <StatusLink href="/">Back to the home page</StatusLink>
-      <StatusLink href="/projects" secondary>
+      <StatusLink href="/#projects" secondary>
         See the projects
       </StatusLink>
     </StatusPage>

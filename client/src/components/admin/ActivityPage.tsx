@@ -12,6 +12,25 @@ import type { ActivityLogPage } from "@/lib/types";
 
 const FILTER_KEYS = ["action", "entity"];
 
+/** The API's label for a CV download (in the entry's details), shown as a tag. */
+const CV_LABEL_TAGS: Record<string, { text: string; className: string }> = {
+  bot: { text: "BOT", className: "border-accent-coral bg-accent-coral/15 text-accent-coral" },
+  "likely-human": { text: "LIKELY HUMAN", className: "border-accent-mint bg-accent-mint/15 text-accent-mint" },
+  unsure: { text: "UNSURE", className: "border-accent-yellow bg-accent-yellow/20 text-foreground" },
+};
+
+function cvLabelTag(action: string, detailsJson?: string) {
+  if (!action.startsWith("CV_DOWNLOAD")) return null;
+  let label = action === "CV_DOWNLOAD_BOT" ? "bot" : "unsure";
+  try {
+    const details = detailsJson ? (JSON.parse(detailsJson) as { label?: unknown }) : null;
+    if (typeof details?.label === "string" && Object.hasOwn(CV_LABEL_TAGS, details.label)) label = details.label;
+  } catch {
+    // Entries logged before labels existed have no details: the action still tells a bot apart.
+  }
+  return CV_LABEL_TAGS[label];
+}
+
 function ActivityContent() {
   const list = useAdminList<ActivityLogPage>({
     filterKeys: FILTER_KEYS,
@@ -147,6 +166,7 @@ function ActivityContent() {
                 const isAuth = log.action.includes("LOGIN") || log.action.includes("SESSION");
                 const isDelete = log.action.includes("DELETE") || log.action.includes("REVOKE");
                 const isUpdate = log.action.includes("UPDATE") || log.action.includes("STATUS");
+                const cvTag = cvLabelTag(log.action, log.detailsJson);
 
                 let badgeColor = "border-primary bg-primary/10 text-primary";
                 if (isAuth) badgeColor = "border-accent-mint bg-accent-mint/15 text-accent-mint";
@@ -169,6 +189,13 @@ function ActivityContent() {
                           >
                             {log.action}
                           </span>
+                          {cvTag && (
+                            <span
+                              className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold ${cvTag.className}`}
+                            >
+                              {cvTag.text}
+                            </span>
+                          )}
                           <span className="font-mono text-xs font-bold text-foreground">
                             {log.entityType} {log.entityId ? `#${log.entityId.slice(0, 8)}` : ""}
                           </span>

@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Portfolio.API.Core.Data;
 using Portfolio.API.Core.Entities;
-using Portfolio.API.Infrastructure.Extensions;
 
 namespace Portfolio.API.Features.Telemetry;
 
@@ -35,27 +34,15 @@ public class TelemetryService : ITelemetryService
         await _context.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task TrackCvDownloadAsync(CvDownloadPingDto dto, HttpContext httpContext, CancellationToken cancellationToken = default)
-    {
-        var country = httpContext.Request.Headers["CF-IPCountry"].ToString();
-        var ip = httpContext.GetClientIpAddress();
-
-        var cv = new CvDownload
-        {
-            Referrer = (dto.Referrer ?? "").Length > 255 ? (dto.Referrer ?? "")[..255] : (dto.Referrer ?? ""),
-            CountryCode = string.IsNullOrEmpty(country) ? "GLOBAL" : country,
-            IpAddress = ip,
-            Timestamp = DateTime.UtcNow
-        };
-
-        await _context.CvDownloads.AddAsync(cv, cancellationToken);
-        await _context.SaveChangesAsync(cancellationToken);
-    }
-
     public async Task<AnalyticsSummaryDto> GetAnalyticsSummaryAsync(CancellationToken cancellationToken = default)
     {
         var totalViews = await _context.VisitorAnalytics.CountAsync(cancellationToken);
-        var totalCv = await _context.CvDownloads.CountAsync(cancellationToken);
+        // Bots are kept for the activity log but are not downloads; the total counts people and unsure ones.
+        var cvByLabel = await _context.CvDownloads
+            .GroupBy(d => d.Label)
+            .Select(g => new { Label = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Label, x => x.Count, cancellationToken);
+        int CvCount(string label) => cvByLabel.TryGetValue(label, out var count) ? count : 0;
         var totalInquiries = await _context.ContactInquiries.CountAsync(cancellationToken);
         var unreadInquiries = await _context.ContactInquiries.CountAsync(i => i.Status == ContactInquiryStatuses.Unread, cancellationToken);
         var activeSessions = await _context.UserSessions.CountAsync(
@@ -92,7 +79,10 @@ public class TelemetryService : ITelemetryService
         return new AnalyticsSummaryDto
         {
             TotalPageViews = totalViews,
-            TotalCvDownloads = totalCv,
+            TotalCvDownloads = CvCount(CvDownloadLabels.LikelyHuman) + CvCount(CvDownloadLabels.Unsure),
+            CvDownloadsLikelyHuman = CvCount(CvDownloadLabels.LikelyHuman),
+            CvDownloadsUnsure = CvCount(CvDownloadLabels.Unsure),
+            CvDownloadsBot = CvCount(CvDownloadLabels.Bot),
             TotalInquiries = totalInquiries,
             UnreadInquiries = unreadInquiries,
             ActiveSessionsCount = activeSessions,

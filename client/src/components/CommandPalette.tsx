@@ -4,7 +4,8 @@ import { useTheme } from "next-themes";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useSiteContent } from "@/components/site/SiteContentProvider";
-import { siteFile } from "@/lib/links";
+import { cvDownloadLink, siteFile } from "@/lib/links";
+import { OPEN_COMMAND_PALETTE_EVENT } from "@/components/CommandPaletteHint";
 import {
   Briefcase,
   Code2,
@@ -13,7 +14,6 @@ import {
   Lock,
   Moon,
   Search,
-  Sparkles,
   Sun,
   User,
   X,
@@ -45,8 +45,14 @@ export function CommandPalette() {
         setIsOpen(false);
       }
     };
+    // The shortcut hint in the corner opens the menu with a click, for visitors who don't use the keyboard.
+    const handleOpen = () => setIsOpen(true);
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    window.addEventListener(OPEN_COMMAND_PALETTE_EVENT, handleOpen);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener(OPEN_COMMAND_PALETTE_EVENT, handleOpen);
+    };
   }, []);
 
   const actions: ActionItem[] = [
@@ -66,7 +72,7 @@ export function CommandPalette() {
       category: "Navigation",
       icon: FolderGit2,
       action: () => {
-        router.push("/projects");
+        router.push("/#projects");
         setIsOpen(false);
       },
     },
@@ -91,16 +97,6 @@ export function CommandPalette() {
       },
     },
     {
-      id: "nav-resume",
-      title: "Interactive Web Resume (/resume)",
-      category: "Navigation",
-      icon: Sparkles,
-      action: () => {
-        router.push("/resume");
-        setIsOpen(false);
-      },
-    },
-    {
       id: "action-theme",
       title: `Toggle Theme (Current: ${theme})`,
       category: "Actions",
@@ -118,7 +114,7 @@ export function CommandPalette() {
             category: "Actions" as const,
             icon: FileDown,
             action: () => {
-              window.open(cvUrl, "_blank");
+              window.open(cvDownloadLink(cvUrl, "command-palette"), "_blank");
               setIsOpen(false);
             },
           },

@@ -22,6 +22,9 @@ import { useAdmin } from "@/components/admin/AdminContext";
 interface AnalyticsData {
   totalPageViews?: number;
   totalCvDownloads?: number;
+  cvDownloadsLikelyHuman?: number;
+  cvDownloadsUnsure?: number;
+  cvDownloadsBot?: number;
   totalInquiries?: number;
   unreadInquiries?: number;
   activeSessionsCount?: number;
@@ -94,6 +97,16 @@ export function AdminDashboardPage() {
             <div className="mt-2 text-3xl font-extrabold text-foreground">
               {analytics?.totalCvDownloads ?? "—"}
             </div>
+            {/* The total leaves bots out; the split shows how sure the API is about the rest. */}
+            {typeof analytics?.cvDownloadsBot === "number" && (
+              <Link
+                href="/admin/activity?q=CV_DOWNLOAD"
+                className="mt-1 block font-mono text-[11px] font-bold text-muted hover:text-primary hover:underline"
+              >
+                {analytics.cvDownloadsLikelyHuman ?? 0} human · {analytics.cvDownloadsUnsure ?? 0} unsure ·{" "}
+                {analytics.cvDownloadsBot} bots
+              </Link>
+            )}
           </div>
 
           <div className="rounded-2xl border-3 border-line bg-surface p-5 shadow-[4px_4px_0px_var(--shadow-color)]">
