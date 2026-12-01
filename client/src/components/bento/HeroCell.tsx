@@ -5,7 +5,7 @@ import Image from "next/image";
 import { ParticleField } from "@/components/effects/ParticleField";
 import { useSiteContent } from "@/components/site/SiteContentProvider";
 import { LinkButton } from "@/components/ui/Button";
-import { cvDownloadLink, siteFile } from "@/lib/links";
+import { markCvClick, siteFile } from "@/lib/links";
 import { SocialLink } from "./SocialIcons";
 
 export function HeroCell() {
@@ -67,10 +67,9 @@ export function HeroCell() {
             <LinkButton
               href={cvUrl}
               download
-              // Marks the download as a click on the site only now, so the address in the page stays plain.
-              onClick={(event) => {
-                event.currentTarget.href = cvDownloadLink(cvUrl, "home");
-              }}
+              // Marked only for the click itself, so the address in the page (and a copied link) stays plain.
+              onClick={(event) => markCvClick(event, cvUrl, "home")}
+              onAuxClick={(event) => markCvClick(event, cvUrl, "home")}
             >
               {profile.cvButtonLabel || "Download CV"} <Download size={18} />
             </LinkButton>

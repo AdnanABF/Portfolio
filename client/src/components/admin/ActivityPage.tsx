@@ -24,7 +24,7 @@ function cvLabelTag(action: string, detailsJson?: string) {
   let label = action === "CV_DOWNLOAD_BOT" ? "bot" : "unsure";
   try {
     const details = detailsJson ? (JSON.parse(detailsJson) as { label?: unknown }) : null;
-    if (typeof details?.label === "string" && details.label in CV_LABEL_TAGS) label = details.label;
+    if (typeof details?.label === "string" && Object.hasOwn(CV_LABEL_TAGS, details.label)) label = details.label;
   } catch {
     // Entries logged before labels existed have no details: the action still tells a bot apart.
   }

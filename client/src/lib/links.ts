@@ -1,3 +1,5 @@
+import type { MouseEvent } from "react";
+
 /**
  * Checks for addresses that come from stored content (links, project addresses, images) before they reach the page.
  * The API already refuses unsafe addresses when they are saved; this is the second line, so an old or hand-edited
@@ -40,4 +42,21 @@ export function cvDownloadLink(url: string, via: CvDownloadSource): string {
   const [path, hash = ""] = url.split("#");
   const separator = path.includes("?") ? "&" : "?";
   return `${path}${separator}via=${via}${hash ? `#${hash}` : ""}`;
+}
+
+/**
+ * For a CV link's onClick and onAuxClick: marks the link for this one left or middle click, then puts the plain
+ * address back. The browser reads the address right after the handler, so the download carries the marker, while a
+ * later "Copy link" on the button gets the plain address. A right click is left alone on purpose: the menu can't tell
+ * "Save link as" from "Copy link".
+ * Not covered: a CV opened in a new tab keeps the marker in that tab's address, so a copy shared from there still
+ * counts as a click on the site. The labels are an estimate, so this is accepted.
+ */
+export function markCvClick(event: MouseEvent<HTMLAnchorElement>, url: string, via: CvDownloadSource): void {
+  if (event.button !== 0 && event.button !== 1) return;
+  const link = event.currentTarget;
+  link.href = cvDownloadLink(url, via);
+  setTimeout(() => {
+    link.href = url;
+  }, 0);
 }
