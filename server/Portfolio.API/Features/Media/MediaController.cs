@@ -1,13 +1,9 @@
 using System.Security.Claims;
-using System.Text.RegularExpressions;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Net.Http.Headers;
 using Portfolio.API.Features.Telemetry;
-using Portfolio.API.Infrastructure.Extensions;
-using Portfolio.API.Infrastructure.Logging;
 
 namespace Portfolio.API.Features.Media;
 
@@ -17,55 +13,37 @@ public class MediaController : ControllerBase
 {
     private readonly IMediaService _mediaService;
     private readonly IValidator<MediaUploadRequest> _uploadValidator;
-    private readonly ITelemetryService _telemetry;
-    private readonly IActivityLogger _activityLogger;
-    private readonly IMemoryCache _cache;
-
-    /// <summary>Crawlers, link previewers and headless browsers: they fetch the file but nobody downloaded it.</summary>
-    private static readonly Regex AutomatedClient = new(
-        "bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|headless", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private readonly ICvDownloadService _cvDownloads;
 
     public MediaController(
         IMediaService mediaService,
         IValidator<MediaUploadRequest> uploadValidator,
-        ITelemetryService telemetry,
-        IActivityLogger activityLogger,
-        IMemoryCache cache)
+        ICvDownloadService cvDownloads)
     {
         _mediaService = mediaService;
         _uploadValidator = uploadValidator;
-        _telemetry = telemetry;
-        _activityLogger = activityLogger;
-        _cache = cache;
+        _cvDownloads = cvDownloads;
     }
 
     /// <summary>
-    /// Counts and logs a visitor's CV download (IP, device and country come from the request). Skipped for the owner
-    /// previewing their own CV, for crawlers and link previewers, for the later parts of a ranged request, and for repeats
-    /// from the same address within ten minutes (a browser often asks twice: preview, then save). Never fails the download.
+    /// Counts a visitor's CV download and keeps the CV out of search results. The CV is public on purpose, but a search
+    /// engine listing it would put the owner's details in front of anyone searching their name.
+    /// Browsers must ask again each time they open it (they may keep it, but must check it is current), so every
+    /// download reaches the API and is counted.
     /// </summary>
-    private async Task RecordCvDownloadAsync(MediaFileResult file, CancellationToken cancellationToken)
+    /// <returns>False when the visitor is over the download limit.</returns>
+    private async Task<bool> HandleCvAsync(MediaFileResult file, CancellationToken cancellationToken)
     {
-        if (file.Category != MediaService.CvCategory || User.IsAdmin()) return;
-        if (AutomatedClient.IsMatch(Request.Headers.UserAgent.ToString())) return;
+        if (file.Category != MediaService.CvCategory) return true;
+        Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+        Response.Headers.CacheControl = "no-cache";
+        return await _cvDownloads.RecordAsync(file.Id, file.FileName, HttpContext, cancellationToken);
+    }
 
-        var range = Request.Headers.Range.ToString();
-        if (!string.IsNullOrEmpty(range) && !range.StartsWith("bytes=0", StringComparison.Ordinal)) return;
-
-        var key = $"cv-download:{HttpContext.GetClientIpAddress()}:{file.Id}";
-        if (_cache.TryGetValue(key, out _)) return;
-        _cache.Set(key, true, TimeSpan.FromMinutes(10));
-
-        try
-        {
-            var referrer = Request.Headers.Referer.ToString();
-            await _telemetry.TrackCvDownloadAsync(new CvDownloadPingDto { Referrer = string.IsNullOrEmpty(referrer) ? "direct" : referrer }, HttpContext, cancellationToken);
-            await _activityLogger.LogAsync("CV_DOWNLOAD", "Media", file.Id.ToString(), $"CV downloaded ({file.FileName}).", actor: "visitor");
-        }
-        catch (Exception)
-        {
-            // Counting a download must never stop the visitor from getting the file.
-        }
+    private ObjectResult TooManyCvDownloads()
+    {
+        Response.Headers.RetryAfter = "600";
+        return StatusCode(StatusCodes.Status429TooManyRequests, new { message = "Too many downloads. Try again in a few minutes." });
     }
 
     /// <summary>
@@ -137,7 +115,7 @@ public class MediaController : ControllerBase
         Response.Headers.CacheControl = CacheControlFor(fileResult);
         AddSafetyHeaders(fileResult);
 
-        await RecordCvDownloadAsync(fileResult, cancellationToken);
+        if (!await HandleCvAsync(fileResult, cancellationToken)) return TooManyCvDownloads();
 
         // A CV opens in the browser, but is saved under its proper name ("Adnan CV <date>").
         if (fileResult.Category == MediaService.CvCategory)
@@ -161,7 +139,7 @@ public class MediaController : ControllerBase
         Response.Headers.CacheControl = CacheControlFor(fileResult);
         AddSafetyHeaders(fileResult);
 
-        await RecordCvDownloadAsync(fileResult, cancellationToken);
+        if (!await HandleCvAsync(fileResult, cancellationToken)) return TooManyCvDownloads();
 
         return PhysicalFile(fileResult.PhysicalPath, fileResult.ContentType, fileDownloadName: fileResult.FileName, enableRangeProcessing: true);
     }

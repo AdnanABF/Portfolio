@@ -29,6 +29,7 @@ using Portfolio.API.Infrastructure.Email;
 using Portfolio.API.Infrastructure.ExceptionHandling;
 using Portfolio.API.Infrastructure.Extensions;
 using Portfolio.API.Infrastructure.Logging;
+using Portfolio.API.Infrastructure.Visitors;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -321,6 +322,18 @@ builder.Services.AddEmailSending(builder.Configuration, builder.Environment);
 // 13. Application & Feature Services
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IActivityLogger, ActivityLogger>();
+builder.Services.AddSingleton<ISystemLogWriter, SystemLogWriter>();
+builder.Services.Configure<GeoIpOptions>(builder.Configuration.GetSection(GeoIpOptions.SectionName));
+builder.Services.AddSingleton<DbIpLocationLookup>();
+builder.Services.AddSingleton<IIpLocationLookup>(sp => sp.GetRequiredService<DbIpLocationLookup>());
+// The location database lives on the uploads volume and is downloaded in the background (see GeoIpDatabaseUpdater).
+builder.Services.AddHttpClient(GeoIpDatabaseUpdater.HttpClientName, client =>
+{
+    client.Timeout = TimeSpan.FromMinutes(10);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("Portfolio-API");
+});
+builder.Services.AddHostedService<GeoIpDatabaseUpdater>();
+builder.Services.AddSingleton<IClientDetailsReader, ClientDetailsReader>();
 builder.Services.AddScoped<ISessionManager, SessionManager>();
 builder.Services.AddScoped<IProjectService, ProjectService>();
 builder.Services.AddScoped<IExperienceService, ExperienceService>();
@@ -334,6 +347,9 @@ builder.Services.AddScoped<IUserAdminService, UserAdminService>();
 builder.Services.AddScoped<IAdminService, AdminService>();
 builder.Services.AddScoped<IContactService, ContactService>();
 builder.Services.AddScoped<ITelemetryService, TelemetryService>();
+builder.Services.Configure<CvDownloadOptions>(builder.Configuration.GetSection(CvDownloadOptions.SectionName));
+builder.Services.AddSingleton<CvDownloadLimiter>();
+builder.Services.AddScoped<ICvDownloadService, CvDownloadService>();
 builder.Services.AddScoped<IMediaService, MediaService>();
 builder.Services.AddScoped<IHealthService, HealthService>();
 

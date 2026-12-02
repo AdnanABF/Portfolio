@@ -22,6 +22,8 @@ import type {
   Skill,
   SystemLogPage,
   SystemLogQuery,
+  VisitPage,
+  VisitQuery,
 } from "./types";
 import { splitBadge } from "./project-details";
 
@@ -281,11 +283,17 @@ export async function getHealth(): Promise<{ status: string; dbLatencyMs: number
 // Telemetry & Contact
 // ==========================================
 
+/**
+ * Reports a page view. Sent with the visitor's cookie, so the API can leave the owner's own views out, and kept
+ * alive so a view is not lost when the visitor leaves the page straight away.
+ */
 export async function trackVisit(path: string, referrer?: string): Promise<void> {
   try {
     await safeFetch(resolveUrl("/api/telemetry/visit"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      keepalive: true,
       body: JSON.stringify({ path, referrer }),
     });
   } catch {
@@ -522,6 +530,21 @@ export async function getAdminSystemLogs(query: SystemLogQuery = {}): Promise<Sy
     typeof page.informationCount !== "number"
   ) {
     throw new ApiError("Unexpected response while loading system logs.", 502);
+  }
+  return page;
+}
+
+/** One page of site visits with totals. Throws when the request fails, so the page can show an error. */
+export async function getAdminVisits(query: VisitQuery = {}): Promise<VisitPage> {
+  const res = await safeFetch(
+    resolveUrl(`/api/telemetry/visits${logQueryString(query)}`),
+    { credentials: "include" },
+    10000,
+  );
+  if (!res.ok) throw new ApiError("Failed to load site visits.", res.status);
+  const page = await readPage<VisitPage>(res, "site visits");
+  if (!page.summary || typeof page.summary.views !== "number") {
+    throw new ApiError("Unexpected response while loading site visits.", 502);
   }
   return page;
 }

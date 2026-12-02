@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Activity,
+  Eye,
   PenSquare,
   Inbox,
   LayoutDashboard,
@@ -177,6 +178,14 @@ export function UserMenu() {
             >
                   <Activity className="h-4 w-4 text-accent-mint" />
                   <span>Activity Log</span>
+                </Link>
+                <Link
+                  href="/admin/visits"
+                  onClick={() => setIsOpen(false)}
+                  className="flex items-center gap-2.5 rounded-xl px-3 py-2 font-mono text-xs font-semibold text-foreground transition-colors hover:bg-cream hover:text-primary"
+                >
+                  <Eye className="h-4 w-4 text-primary" />
+                  <span>Site Visits</span>
                 </Link>
                 <Link
                   href="/admin/inbox"

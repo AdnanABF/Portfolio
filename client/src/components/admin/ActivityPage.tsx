@@ -1,16 +1,117 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, CircleAlert, History, ListFilter, Loader2, RefreshCw } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronRight, CircleAlert, History, ListFilter, Loader2, RefreshCw } from "lucide-react";
+import { DetailList, LocationCredit, type DetailItem } from "@/components/admin/DetailList";
 import { ListToolbar } from "@/components/admin/ListToolbar";
 import { Pagination } from "@/components/admin/Pagination";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { PAGE_SIZES, useAdminList } from "@/hooks/useAdminList";
 import { getAdminActivity } from "@/lib/api-client";
-import type { ActivityLogPage } from "@/lib/types";
+import type { ActivityLogItem, ActivityLogPage } from "@/lib/types";
+import { cvSourceLabel, placeOf } from "@/lib/visitors";
 
 const FILTER_KEYS = ["action", "entity"];
+
+/** The API's label for a CV download (in the entry's details), shown as a tag. */
+const CV_LABEL_TAGS: Record<string, { text: string; className: string }> = {
+  bot: { text: "BOT", className: "border-accent-coral bg-accent-coral/15 text-accent-coral" },
+  "likely-human": { text: "LIKELY HUMAN", className: "border-accent-mint bg-accent-mint/15 text-accent-mint" },
+  unsure: { text: "UNSURE", className: "border-accent-yellow bg-accent-yellow/20 text-foreground" },
+};
+
+/** The entry's details as an object, or null when there are none or they are not a JSON object. */
+function parseDetails(detailsJson?: string): Record<string, unknown> | null {
+  if (!detailsJson) return null;
+  try {
+    const value: unknown = JSON.parse(detailsJson);
+    return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function cvLabelTag(action: string, details: Record<string, unknown> | null) {
+  if (!action.startsWith("CV_DOWNLOAD")) return null;
+  // Entries logged before labels existed have no details: the action still tells a bot apart.
+  let label = action === "CV_DOWNLOAD_BOT" ? "bot" : "unsure";
+  if (typeof details?.label === "string" && Object.hasOwn(CV_LABEL_TAGS, details.label)) label = details.label;
+  return CV_LABEL_TAGS[label];
+}
+
+/** Names for the detail keys the API writes; any other key is shown as a sentence-case version of itself. */
+const DETAIL_LABELS: Record<string, string> = {
+  label: "Label",
+  source: "Button",
+  countryName: "Country",
+  country: "Country code",
+  region: "Region",
+  city: "City",
+  deviceType: "Device type",
+  deviceModel: "Model",
+  browser: "Browser",
+  os: "System",
+  referrer: "Referrer",
+  userAgent: "User-Agent",
+  alertSent: "Alert email",
+  file: "File",
+};
+const LABEL_WORDS: Record<string, string> = {
+  bot: "Bot or script",
+  "likely-human": "Likely a person",
+  unsure: "Unsure (opened directly)",
+};
+const MONO_KEYS = new Set(["userAgent", "referrer", "country"]);
+
+function detailLabel(key: string): string {
+  if (Object.hasOwn(DETAIL_LABELS, key)) return DETAIL_LABELS[key];
+  const words = key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").trim().toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+function detailValue(key: string, value: unknown, action: string): ReactNode {
+  if (key === "source" && action.startsWith("CV_DOWNLOAD")) return cvSourceLabel(value);
+  if (key === "alertSent") return value ? "Sent" : "Not sent";
+  if (key === "label" && typeof value === "string" && Object.hasOwn(LABEL_WORDS, value)) return LABEL_WORDS[value];
+  if (value === null || value === undefined || value === "") return "";
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "object") {
+    return <pre className="whitespace-pre-wrap break-all font-mono text-[11px]">{JSON.stringify(value, null, 2)}</pre>;
+  }
+  return String(value);
+}
+
+/** Everything known about an entry, for its expanded view. */
+function entryDetails(log: ActivityLogItem, details: Record<string, unknown> | null): DetailItem[] {
+  const items: DetailItem[] = [
+    { label: "Time", value: new Date(log.timestamp).toLocaleString(undefined, { dateStyle: "full", timeStyle: "medium" }) },
+    { label: "By", value: log.userEmail || "System" },
+    { label: "Entity", value: [log.entityType, log.entityId].filter(Boolean).join(" "), mono: true },
+    { label: "IP address", value: log.ipAddress, mono: true },
+    { label: "Device", value: log.deviceInfo },
+  ];
+  if (details) {
+    for (const [key, value] of Object.entries(details)) {
+      // The country name is shown; the code only when there is no name. "GLOBAL" is how older entries said "unknown".
+      if (key === "country" && ((typeof details.countryName === "string" && details.countryName) || value === "GLOBAL")) continue;
+      items.push({ label: detailLabel(key), value: detailValue(key, value, log.action), mono: MONO_KEYS.has(key) });
+    }
+  } else if (log.detailsJson) {
+    items.push({
+      label: "Details",
+      value: <pre className="whitespace-pre-wrap break-all font-mono text-[11px]">{log.detailsJson}</pre>,
+    });
+  }
+  return items;
+}
+
+/** "Kuwait City, Al Asimah, Kuwait" from an entry's details, when it has a location. */
+function detailsPlace(details: Record<string, unknown> | null): string {
+  if (!details) return "";
+  const text = (key: string) => (typeof details[key] === "string" ? (details[key] as string) : "");
+  return placeOf(text("city"), text("region"), text("countryName"));
+}
 
 function ActivityContent() {
   const list = useAdminList<ActivityLogPage>({
@@ -26,6 +127,11 @@ function ActivityContent() {
         pageSize: query.pageSize,
       }),
   });
+
+  // The expanded entry is reset whenever the filters or the page change.
+  const [expanded, setExpanded] = useState<{ key: string; id: string | null }>({ key: list.queryKey, id: null });
+  const expandedId = expanded.key === list.queryKey ? expanded.id : null;
+  const toggle = (id: string) => setExpanded({ key: list.queryKey, id: expandedId === id ? null : id });
 
   const { data, loading, failed } = list;
   const logs = data?.items ?? [];
@@ -147,6 +253,10 @@ function ActivityContent() {
                 const isAuth = log.action.includes("LOGIN") || log.action.includes("SESSION");
                 const isDelete = log.action.includes("DELETE") || log.action.includes("REVOKE");
                 const isUpdate = log.action.includes("UPDATE") || log.action.includes("STATUS");
+                const details = parseDetails(log.detailsJson);
+                const cvTag = cvLabelTag(log.action, details);
+                const place = detailsPlace(details);
+                const isExpanded = expandedId === log.id;
 
                 let badgeColor = "border-primary bg-primary/10 text-primary";
                 if (isAuth) badgeColor = "border-accent-mint bg-accent-mint/15 text-accent-mint";
@@ -156,34 +266,60 @@ function ActivityContent() {
                 return (
                   <div
                     key={log.id}
-                    className="flex flex-col sm:flex-row sm:items-start justify-between rounded-xl border-2 border-line bg-surface p-4 shadow-[3px_3px_0px_var(--shadow-color)] gap-3"
+                    className="overflow-hidden rounded-xl border-2 border-line bg-surface shadow-[3px_3px_0px_var(--shadow-color)]"
                   >
-                    <div className="flex items-start gap-3">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-lg border-2 border-line bg-surface-2 text-muted shrink-0 mt-0.5">
-                        <History className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold ${badgeColor}`}
-                          >
-                            {log.action}
+                    <button
+                      type="button"
+                      onClick={() => toggle(log.id)}
+                      aria-expanded={isExpanded}
+                      className="flex w-full cursor-pointer flex-col justify-between gap-3 p-4 text-left transition-colors hover:bg-surface-2/40 sm:flex-row sm:items-start"
+                    >
+                      <span className="flex items-start gap-3">
+                        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-2 border-line bg-surface-2 text-muted">
+                          <History className="h-4 w-4" />
+                        </span>
+                        <span className="block">
+                          <span className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold ${badgeColor}`}
+                            >
+                              {log.action}
+                            </span>
+                            {cvTag && (
+                              <span
+                                className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold ${cvTag.className}`}
+                              >
+                                {cvTag.text}
+                              </span>
+                            )}
+                            <span className="font-mono text-xs font-bold text-foreground">
+                              {log.entityType} {log.entityId ? `#${log.entityId.slice(0, 8)}` : ""}
+                            </span>
+                            <span className="font-mono text-[11px] text-muted">by {log.userEmail || "System"}</span>
                           </span>
-                          <span className="font-mono text-xs font-bold text-foreground">
-                            {log.entityType} {log.entityId ? `#${log.entityId.slice(0, 8)}` : ""}
+                          <span className="mt-1 block text-sm text-foreground">{log.summary}</span>
+                          <span className="mt-1 flex flex-wrap gap-2 font-mono text-[10px] text-muted">
+                            <span>IP: {log.ipAddress || "local"}</span>
+                            {place && <span>• {place}</span>}
+                            {log.deviceInfo && <span>• {log.deviceInfo}</span>}
                           </span>
-                          <span className="font-mono text-[11px] text-muted">by {log.userEmail || "System"}</span>
-                        </div>
-                        <p className="mt-1 text-sm text-foreground">{log.summary}</p>
-                        <div className="mt-1 font-mono text-[10px] text-muted flex flex-wrap gap-2">
-                          <span>IP: {log.ipAddress || "local"}</span>
-                          {log.deviceInfo && <span>• {log.deviceInfo}</span>}
-                        </div>
+                        </span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-2 sm:self-center">
+                        <span className="font-mono text-[10px] text-muted">{new Date(log.timestamp).toLocaleString()}</span>
+                        {isExpanded ? (
+                          <ChevronDown className="h-4 w-4 text-muted" aria-hidden="true" />
+                        ) : (
+                          <ChevronRight className="h-4 w-4 text-muted" aria-hidden="true" />
+                        )}
+                      </span>
+                    </button>
+
+                    {isExpanded && (
+                      <div className="border-t-2 border-line bg-surface-2/40 p-4">
+                        <DetailList items={entryDetails(log, details)} />
                       </div>
-                    </div>
-                    <div className="font-mono text-[10px] text-muted sm:text-right shrink-0">
-                      {new Date(log.timestamp).toLocaleString()}
-                    </div>
+                    )}
                   </div>
                 );
               })}
@@ -203,6 +339,8 @@ function ActivityContent() {
             onPageSizeChange={list.setPageSize}
           />
         )}
+
+        <LocationCredit />
       </div>
     </div>
   );

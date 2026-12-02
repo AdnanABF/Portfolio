@@ -273,7 +273,8 @@ public class ActivityTrailTests : IClassFixture<MembersFactory>
             // A browser often asks twice (preview, then save): still one entry.
             Assert.Equal(HttpStatusCode.OK, (await visitor.GetAsync($"/api/media/{id}/download")).StatusCode);
 
-            var logged = (await ActivityAsync("CV_DOWNLOAD", "CV downloaded")).Where(e => Text(e, "entityId") == id.ToString()).ToList();
+            // Opened by address, not from a button on the site, so the summary says so (labels: CvDownloadIntegrationTests).
+            var logged = (await ActivityAsync("CV_DOWNLOAD", "CV opened directly")).Where(e => Text(e, "entityId") == id.ToString()).ToList();
             Assert.Single(logged);
             Assert.Equal("visitor", Text(logged[0], "userEmail"));
             Assert.Contains("Chrome", Text(logged[0], "deviceInfo"));
